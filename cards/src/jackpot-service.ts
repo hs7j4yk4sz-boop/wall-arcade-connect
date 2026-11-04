@@ -189,7 +189,9 @@ export async function handleEarnings(deps: JackpotDeps): Promise<Response> {
 export type LiveGame = { slug: string; title: string; artist: string; origin: string };
 /** The home's FINAL: before (the countdown), live (the top 3 now), after (the winners, until the next launch). */
 export type LiveFinal = { n: number; from: string; to: string; game: LiveGame; bonus: string | null; space: string | null; winEth: string; plays: number; carried: number; top: FinaleRow[]; paid: boolean };
-export type LiveDoc = { updatedAt: string; stage: Stage; final: LiveFinal | null; welcomeLeft: number };
+/** The last closed final's top 3 (our games show it as LAST WEEK'S WINNERS outside their own final, src/shell/app.ts). */
+export type LastFinal = { n: number; title: string; top: FinaleRow[]; paid: boolean };
+export type LiveDoc = { updatedAt: string; stage: Stage; final: LiveFinal | null; last: LastFinal | null; welcomeLeft: number };
 export const WELCOME_CAP = 100;                                 // new wallets a week (cards/src/credits-service.ts)
 export const welcomeKey = (n: number): string => `welcome-week-${n}.json`;
 
@@ -201,18 +203,30 @@ async function legacyFinal(deps: JackpotDeps): Promise<LiveFinal | null> {
     winEth: eth4(BigInt(record.plan.finale.wei)), plays: 0, carried: 0, top: rowsOf(record.plan.finale.winners).slice(0, 3), paid: record.status === 'paid' };
 }
 
-/** The hub's document: the stage of the latest launch and its final. */
+const lastOf = (f: LiveFinal): LastFinal => ({ n: f.n, title: f.game.title, top: f.top, paid: f.paid });
+/** The newest closed final before launch n that is kept (week-<n>.json), else week 2's. */
+async function closedBefore(deps: JackpotDeps, n: number): Promise<LastFinal | null> {
+  for (let k = n - 1; k > LEGACY_LAST; k--) {
+    const [l, r] = await Promise.all([readLaunch(deps, k), readWeek(deps, k)]);
+    if (l && r?.plan.finale) return { n: k, title: l.title, top: rowsOf(r.plan.finale.winners).slice(0, 3), paid: r.status === 'paid' };
+  }
+  const legacy = await legacyFinal(deps);
+  return legacy && lastOf(legacy);
+}
+
+/** The hub's document: the stage of the latest launch and its final, and the last closed final. */
 async function readLive(deps: JackpotDeps): Promise<LiveDoc> {
   const now = deps.now(), week = numberedWeek(now), launch = await lastLaunch(deps);
   const welcomeLeft = Math.max(0, WELCOME_CAP - (Number(await deps.store.getText(welcomeKey(week.n))) || 0));
   const base = { updatedAt: new Date(now).toISOString(), welcomeLeft };
-  if (!launch) { const last = await legacyFinal(deps); return { ...base, stage: last ? 'after' : 'none', final: last }; }
+  if (!launch) { const last = await legacyFinal(deps); return { ...base, stage: last ? 'after' : 'none', final: last, last: last && lastOf(last) }; }
   const stage = stageOf(now, launch), kept = stage === 'after' ? await readWeek(deps, launch.n) : null;
   let credits = 0, carried = 0, prize = BigInt(launch.baseWei), winners: Winner[] = [];
   if (kept?.plan.finale) { credits = kept.plan.credits; carried = kept.plan.carried ?? 0; prize = BigInt(kept.plan.finale.wei); winners = kept.plan.finale.winners; }
   else ({ credits, carried, prize, winners } = await finalNow(deps, launch, now));   // before its window too: the carried plays already count
-  return { ...base, stage, final: { n: launch.n, from: launch.from, to: launch.to, game: { slug: launch.slug, title: launch.title, artist: launch.artist, origin: launch.origin }, bonus: launch.bonus ?? null,
-    space: launch.space ?? null, winEth: eth4(prize), plays: credits, carried, top: rowsOf(winners).slice(0, 3), paid: kept?.status === 'paid' } };
+  const final: LiveFinal = { n: launch.n, from: launch.from, to: launch.to, game: { slug: launch.slug, title: launch.title, artist: launch.artist, origin: launch.origin }, bonus: launch.bonus ?? null,
+    space: launch.space ?? null, winEth: eth4(prize), plays: credits, carried, top: rowsOf(winners).slice(0, 3), paid: kept?.status === 'paid' };
+  return { ...base, stage, final, last: stage === 'after' ? lastOf(final) : await closedBefore(deps, launch.n) };
 }
 
 /** GET /finale.json. The last good document if a source fails; nothing but an error if there is none. */

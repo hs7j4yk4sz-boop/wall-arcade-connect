@@ -418,9 +418,15 @@ export async function startApp(adapter: GameAdapter): Promise<void> {
   }
 
   /* ----------------------------- leaderboard ---------------------------- */
-  // One board: THIS WEEK (Friday 23:00 Lisbon to Friday 23:00), read from Studio with explicit bounds (src/shell/week.ts).
+  // One board, read from Studio with explicit bounds. During this game's own final: the final's window, live ("Top 3 · live
+  // final"). Outside it: LAST WEEK'S WINNERS, the last closed final's top 3 with their prizes (the card service's /finale.json,
+  // cards/src/jackpot-service.ts). THIS WEEK (Friday 23:00 Lisbon to Friday 23:00, src/shell/week.ts) only when that cannot
+  // be read. The week's board is still read outside the final: the rank of a paid run, the ENS of the wallet.
+  type LastFinal = { title: string; top: { rank: number; name: string; score: number; eth: string }[] };
+  let ownFinal: { from: string; to: string } | null = null, lastFinal: LastFinal | null = null;
   const boardTitle = ui.board.querySelector('.board-title');
-  if (boardTitle) boardTitle.textContent = `Top 3 · ${WEEK_LABEL}`;
+  const setBoardTitle = (): void => { if (boardTitle) boardTitle.textContent = ownFinal ? 'Top 3 · live final' : lastFinal ? 'Last week\'s winners' : `Top 3 · ${WEEK_LABEL}`; };
+  setBoardTitle();
   const boardEnds = ui.board.querySelector('.board-ends');
   if (boardEnds) boardEnds.textContent = '';
   // the game of the week (the card service's /finale.json, cards/src/cycle.ts): "This week's final: DIRTY SIGNALS RADIO →"
@@ -433,9 +439,22 @@ export async function startApp(adapter: GameAdapter): Promise<void> {
     else if (mode === 'practice-end') endActions();
   };
   window.setTimeout(() => settlePaid(true), 5000);
-  void fetch(`${CARD_SERVICE}/finale.json`).then((r) => (r.ok ? r.json() : null)).then((d: { stage?: unknown; final?: { game?: { title?: unknown; origin?: unknown } } } | null) => {
-    const game = d?.final?.game;
-    settlePaid(!d || (d.stage === 'live' && game?.origin === location.origin));
+  void fetch(`${CARD_SERVICE}/finale.json`).then((r) => (r.ok ? r.json() : null)).then((d: { stage?: unknown; final?: { from?: unknown; to?: unknown; game?: { title?: unknown; origin?: unknown } }; last?: { title?: unknown; top?: unknown } | null } | null) => {
+    const game = d?.final?.game, own = d?.stage === 'live' && game?.origin === location.origin;
+    settlePaid(!d || own);
+    if (own && typeof d?.final?.from === 'string' && typeof d.final.to === 'string') {
+      ownFinal = { from: d.final.from, to: d.final.to };
+      void loadBoard();
+      // live: read again every 30 s while the board is on screen (not during a run), until the final closes
+      const live = window.setInterval(() => {
+        if (Date.now() >= Date.parse(ownFinal?.to ?? '')) { window.clearInterval(live); return; }
+        if (!document.hidden && (mode === 'entry' || mode === 'end' || mode === 'practice-end')) void loadBoard();
+      }, 30_000);
+    } else if (typeof d?.last?.title === 'string' && Array.isArray(d.last.top) && d.last.top.length) {
+      lastFinal = { title: d.last.title, top: (d.last.top as LastFinal['top']).filter((r) => r && typeof r.name === 'string').slice(0, 3) };
+      renderBoard();
+    }
+    setBoardTitle();
     if (!boardEnds || (d?.stage !== 'before' && d?.stage !== 'live') || typeof game?.title !== 'string' || typeof game.origin !== 'string' || !/^https:\/\/[a-z0-9]+\.srstudio\.dev$/.test(game.origin)) return;
     const link = node('a', `This week's final: ${game.title.toUpperCase()} →`, 'board-final');
     link.href = `${game.origin}/`;
@@ -504,13 +523,22 @@ export async function startApp(adapter: GameAdapter): Promise<void> {
     const wallet = address();
     renderWalletLabel();
     // the top 3 of the week, and the player's own line under them when they rank lower
+    if (lastFinal && !ownFinal) {                     // LAST WEEK'S WINNERS: name, score, prize
+      boardPost.hidden = true;
+      ui.boardList.replaceChildren(...lastFinal.top.map((row) => {
+        const item = node('li');
+        item.append(node('span', String(row.rank), 'rank'), node('span', row.name), node('span', `${row.score} · ${row.eth} ETH`));
+        return item;
+      }));
+      return;
+    }
     const mine = myEntry(wallet);
     const top = board.slice(0, 3);
     if (mine && mine.rank > 3) top.push(mine);
     boardPost.hidden = !top.length || adapter.id === 'tap-the-name';
     if (!boardPost.hidden) prepareBoardPost();
     if (!top.length) {
-      ui.boardList.replaceChildren(node('li', boardFailed ? 'Scores could not be loaded right now.' : boardLoaded ? 'No scores yet this week. Be the first.' : 'Loading scores…', 'empty'));
+      ui.boardList.replaceChildren(node('li', boardFailed ? 'Scores could not be loaded right now.' : boardLoaded ? `No scores yet ${ownFinal ? 'in the final' : 'this week'}. Be the first.` : 'Loading scores…', 'empty'));
       return;
     }
     ui.boardList.replaceChildren(...top.map((entry) => {
@@ -524,15 +552,20 @@ export async function startApp(adapter: GameAdapter): Promise<void> {
   }
   let boardLoaded = false;
   let boardFailed = false;
+  let boardSeq = 0;                                  // a read that a newer one overtook (the week's, once the final is known) is dropped
   async function loadBoard(): Promise<boolean> {
     let fresh = false;
+    const seq = ++boardSeq;
     try {
-      board = await scoringGame.getServerLeaderboard(lisbonWeek()) as BoardEntry[];
+      const read = await scoringGame.getServerLeaderboard(ownFinal ?? lisbonWeek()) as BoardEntry[];
+      if (seq !== boardSeq) return false;
+      board = read;
       if (!allTime.length) allTime = await scoringGame.getServerLeaderboard().catch(() => []) as BoardEntry[];   // ENS of past players
       boardLoaded = true;
       boardFailed = false;
       fresh = true;
     } catch {
+      if (seq !== boardSeq) return false;
       boardFailed = !board.length;
     }
     renderBoard();

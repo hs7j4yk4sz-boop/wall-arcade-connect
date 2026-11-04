@@ -276,6 +276,9 @@ final's; earnings shows only the final. The first final carries from the close o
 `/pot` answers no amount, so the "Jackpot … ETH" line leaves every game built from the kit; ours show "This week's final: … →".
 Our games offer the paid run only while their own final is live (else practice alone, "Free to play. Only the final counts.");
 `?practice` opens them on practice first, and the hub links them so. The artists' games keep their own buttons.
+Their board: during their own final, the final's window, live ("Top 3 · live final", read again every 30 s); outside it,
+LAST WEEK'S WINNERS, the last closed final's top 3 with their prizes (`last` in `/finale.json`); this week's board only if
+the service cannot be read.
 
 ## The jackpot and the split (weeks 1 and 2)
 

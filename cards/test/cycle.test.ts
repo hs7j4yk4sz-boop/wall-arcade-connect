@@ -135,7 +135,12 @@ test('/finale.json: before (WIN with the carried plays, no board read), live (th
   deps.map.set('week-3.json', JSON.stringify({ ...kept, status: 'paid' }));
   assert.equal((await live(deps)).final?.paid, true);
   deps.at(Date.parse('2026-12-20T10:00:00Z'));
-  assert.equal((await live(deps)).stage, 'after', 'it stays until the next launch');
+  const later = await live(deps);
+  assert.equal(later.stage, 'after', 'it stays until the next launch');
+  assert.deepEqual([later.last?.n, later.last?.title, later.last?.top.map((r) => [r.name, r.score, r.eth]), later.last?.paid], [3, 'GATE RUSH', [['one.eth', 900, '0.04136'], ['0x0202…0202', 800, '0.02585'], ['0x0303…0303', 700, '0.01551']], true]);
+  await launch(deps, { ...FORM, appId: uuid(1), date: '2026-12-25' });
+  const next = await live(deps);
+  assert.deepEqual([next.stage, next.final?.n, next.last?.n, next.last?.top.length], ['before', 4, 3, 3], 'final 4 announced: the last winners are still final 3\'s');
 });
 
 test('before the first launch, the home shows week 2\'s final (Dirty Signals Radio) and its winners', async () => {
@@ -145,6 +150,9 @@ test('before the first launch, the home shows week 2\'s final (Dirty Signals Rad
   deps.map.set('week-2.json', JSON.stringify({ plan: { n: 2, from: '2026-10-30T15:00:00.000Z', to: '2026-11-06T23:00:00.000Z', credits: 9, totalWei: '0', games: [], lines: [], wallWei: '0', sendWei: '0', heldWei: '0', held: [], finale: { title: 'Dirty Signals Radio', artist: 'Bully Meow', winners, wei: String(10n ** 17n) } }, status: 'paid', computedAt: 'x' }));
   const d = await live(deps);
   assert.deepEqual([d.stage, d.final?.game.title, d.final?.from, d.final?.winEth, d.final?.paid, d.final?.top.map((r) => r.eth)], ['after', 'Dirty Signals Radio', '2026-11-06T16:00:00.000Z', '0.1000', true, ['0.04', '0.025', '0.015']]);
+  assert.deepEqual([d.last?.n, d.last?.title, d.last?.top.map((r) => r.eth)], [2, 'Dirty Signals Radio', ['0.04', '0.025', '0.015']]);
+  await launch(deps);
+  assert.deepEqual([(await live(deps)).stage, (await live(deps)).last?.n], ['before', 2], 'final 3 announced: week 2\'s winners until it closes');
 });
 
 test('PAY: a final is calculated once closed, numbered after week 2; its send has no wall line; its top 10 downloads as CSV', async () => {
