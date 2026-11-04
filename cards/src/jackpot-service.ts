@@ -16,7 +16,7 @@ import { decodeDisperse, DISPERSE } from './disperse.js';
 import { readGames, WALLET, type Game, type GamesStore } from './games.js';
 import { csvOf, FINALE_WEI, finaleWindow, rowsOf, topFive, topTen, type Entry, type FinalePick, type FinaleRow, type TopRow, type Winner } from './finale.js';
 import { eth4, finalPlan, LEGACY_LAST, launchOf, prizeWei, SPACE, stageOf, winnersOf as finalWinners, type Launch, type Stage } from './cycle.js';
-import { buildPlan, closedWeeks, earningsOf, ethOf, numberedWeek, shortWallet, type Best, type NumberedWeek, type Plan } from './jackpot.js';
+import { buildPlan, closedWeeks, CREDIT_WEI, earningsOf, ethOf, numberedWeek, shortWallet, type Best, type NumberedWeek, type Plan } from './jackpot.js';
 import { TREASURY } from './pot.js';
 import { clientOf, usageOf } from './stats-sources.js';
 
@@ -29,7 +29,7 @@ export type JackpotDeps = {
   /** one call to a public Ethereum RPC */
   rpc(method: string, params: unknown[]): Promise<unknown>;
   /** a Netlify draft's plays of a final: it has no token (cards/src/jackpot-store.ts); else SuperRare's usage report */
-  credits?(launch: Launch): Promise<number>;
+  plays?(launch: Launch): Promise<{ credits: number; carried: number }>;
   /** the FINALE on the hub and in PAY (FINALE_PUBLIC in cards/src/finale.ts) */
   finale: boolean;
 };
@@ -100,12 +100,30 @@ async function allLaunches(deps: JackpotDeps): Promise<Launch[]> {
   for (let n = LEGACY_LAST + 1; n <= last; n++) { const l = await readLaunch(deps, n); if (l) out.push(l); }
   return out;
 }
-/** The plays of a final: the credits spent on its game during its window (SuperRare's usage report); a draft is told. */
-async function creditsIn(deps: JackpotDeps, launch: Launch, to: number): Promise<number> {
+/** The close of week 2, the last of the old model (Friday 6 November 2026, 23:00 Lisbon): the first final carries from it. */
+export const LEGACY_END = ((): number => { let w = numberedWeek(0); while (w.n < LEGACY_LAST) w = numberedWeek(Date.parse(w.to)); return Date.parse(w.to); })();
+/** Where final n's carried plays start: the close of the final before it, else of week 2. */
+async function sinceOf(deps: JackpotDeps, n: number): Promise<number> {
+  const before = n - 1 > LEGACY_LAST ? await readLaunch(deps, n - 1) : null;
+  return before ? Date.parse(before.to) : LEGACY_END;
+}
+/** Every credit spent in the arcade's group in [since, to) (SuperRare's usage report); null without a token (a draft). */
+async function spentSince(deps: JackpotDeps, since: number, to: number): Promise<number | null> {
   const client = clientOf({ fetch: deps.fetch, token: deps.token });
-  if (!client) { if (deps.credits) return deps.credits(launch); throw new Error('no RARE_PROFILE_TOKEN'); }
-  if (to <= Date.parse(launch.from)) return 0;
-  return (await usageOf(client, Date.parse(launch.from), to)).games[launch.appId]?.credits ?? 0;
+  if (!client) return null;
+  return to > since ? (await usageOf(client, since, to)).total.credits : 0;
+}
+/** The plays of a final at `to`: its credits (its game, in its window) and the carried ones (every other credit spent since the
+ *  last final closed, on any game). SuperRare's usage report; a draft is told. */
+async function playsOf(deps: JackpotDeps, launch: Launch, to: number): Promise<{ credits: number; carried: number }> {
+  const client = clientOf({ fetch: deps.fetch, token: deps.token });
+  if (!client) { if (deps.plays) return deps.plays(launch); throw new Error('no RARE_PROFILE_TOKEN'); }
+  const end = Math.min(to, Date.parse(launch.to)), from = Date.parse(launch.from), since = await sinceOf(deps, launch.n);
+  const [all, credits] = await Promise.all([
+    spentSince(deps, since, end),
+    end > from ? usageOf(client, from, end).then((u) => u.games[launch.appId]?.credits ?? 0) : Promise.resolve(0),
+  ]);
+  return { credits, carried: Math.max(0, (all ?? 0) - credits) };
 }
 /** The board of a final's window (ten lines at most). Throws when it cannot be read. */
 async function windowBoard(deps: JackpotDeps, launch: Launch): Promise<Entry[]> {
@@ -114,13 +132,13 @@ async function windowBoard(deps: JackpotDeps, launch: Launch): Promise<Entry[]> 
   return ((await r.json()) as { entries?: Entry[] }).entries ?? [];
 }
 /** A final as it stands at `to` (its end once closed): plays, prize, winners. Throws when a source cannot be read. */
-async function finalNow(deps: JackpotDeps, launch: Launch, to: number): Promise<{ credits: number; prize: bigint; winners: Winner[] }> {
-  const credits = await creditsIn(deps, launch, Math.min(to, Date.parse(launch.to))), prize = prizeWei(BigInt(launch.baseWei), credits);
-  return { credits, prize, winners: Date.parse(launch.from) <= to ? finalWinners(await windowBoard(deps, launch), launch.artistWallet, prize) : [] };
+async function finalNow(deps: JackpotDeps, launch: Launch, to: number): Promise<{ credits: number; carried: number; prize: bigint; winners: Winner[] }> {
+  const { credits, carried } = await playsOf(deps, launch, to), prize = prizeWei(BigInt(launch.baseWei), credits, carried);
+  return { credits, carried, prize, winners: Date.parse(launch.from) <= to ? finalWinners(await windowBoard(deps, launch), launch.artistWallet, prize) : [] };
 }
 async function computeFinal(deps: JackpotDeps, launch: Launch): Promise<WeekRecord> {
-  const { credits, winners } = await finalNow(deps, launch, Date.parse(launch.to));
-  const record: WeekRecord = { plan: finalPlan(launch, credits, winners), status: 'due', computedAt: new Date(deps.now()).toISOString() };
+  const { credits, carried, winners } = await finalNow(deps, launch, Date.parse(launch.to));
+  const record: WeekRecord = { plan: finalPlan(launch, credits, carried, winners), status: 'due', computedAt: new Date(deps.now()).toISOString() };
   await saveWeek(deps, record);
   return record;
 }
@@ -143,15 +161,15 @@ export async function refreshJackpot(deps: JackpotDeps): Promise<void> {
   await allWeeks(deps);
   await writeEarnings(deps);
 }
-export type EarningsDoc = { updatedAt: string; final: { n: number; title: string; artist: string; from: string; to: string; plays: number; prizeEth: string; artistEth: string; nfcEth: string; winners: FinaleRow[]; closed: boolean } | null };
+export type EarningsDoc = { updatedAt: string; final: { n: number; title: string; artist: string; from: string; to: string; plays: number; carried: number; carriedEth: string; prizeEth: string; artistEth: string; nfcEth: string; winners: FinaleRow[]; closed: boolean } | null };
 /** The earnings document, from the sources, kept as earnings.json (a draft's store keeps nothing). */
 export async function writeEarnings(deps: JackpotDeps): Promise<string> {
   const launch = await lastLaunch(deps), now = deps.now();
   let final: EarningsDoc['final'] = null;
   if (launch && Date.parse(launch.from) <= now) {
-    const kept = await readWeek(deps, launch.n), plan = kept?.plan ?? finalPlan(launch, ...(await finalNow(deps, launch, now).then((f) => [f.credits, f.winners] as const)));
+    const kept = await readWeek(deps, launch.n), plan = kept?.plan ?? finalPlan(launch, ...(await finalNow(deps, launch, now).then((f) => [f.credits, f.carried, f.winners] as const)));
     const wei = BigInt(plan.totalWei);
-    final = { n: launch.n, title: launch.title, artist: launch.artist, from: launch.from, to: launch.to, plays: plan.credits, prizeEth: ethOf(plan.finale?.wei ?? launch.baseWei), artistEth: ethOf(wei * 25n / 100n), nfcEth: ethOf(wei - wei / 2n - wei * 25n / 100n), winners: rowsOf(plan.finale?.winners ?? []), closed: Date.parse(launch.to) <= now };
+    final = { n: launch.n, title: launch.title, artist: launch.artist, from: launch.from, to: launch.to, plays: plan.credits, carried: plan.carried ?? 0, carriedEth: ethOf(BigInt(plan.carried ?? 0) * CREDIT_WEI), prizeEth: ethOf(plan.finale?.wei ?? launch.baseWei), artistEth: ethOf(wei * 25n / 100n), nfcEth: ethOf(wei - wei / 2n - wei * 25n / 100n), winners: rowsOf(plan.finale?.winners ?? []), closed: Date.parse(launch.to) <= now };
   }
   const body = JSON.stringify({ updatedAt: new Date(now).toISOString(), final } satisfies EarningsDoc);
   await deps.store.set('earnings.json', body);
@@ -170,7 +188,7 @@ export async function handleEarnings(deps: JackpotDeps): Promise<Response> {
 
 export type LiveGame = { slug: string; title: string; artist: string; origin: string };
 /** The home's FINAL: before (the countdown), live (the top 3 now), after (the winners, until the next launch). */
-export type LiveFinal = { n: number; from: string; to: string; game: LiveGame; bonus: string | null; space: string | null; winEth: string; plays: number; top: FinaleRow[]; paid: boolean };
+export type LiveFinal = { n: number; from: string; to: string; game: LiveGame; bonus: string | null; space: string | null; winEth: string; plays: number; carried: number; top: FinaleRow[]; paid: boolean };
 export type LiveDoc = { updatedAt: string; stage: Stage; final: LiveFinal | null; welcomeLeft: number };
 export const WELCOME_CAP = 100;                                 // new wallets a week (cards/src/credits-service.ts)
 export const welcomeKey = (n: number): string => `welcome-week-${n}.json`;
@@ -180,7 +198,7 @@ async function legacyFinal(deps: JackpotDeps): Promise<LiveFinal | null> {
   const [record, pick] = await Promise.all([readWeek(deps, LEGACY_LAST), readPick(deps, LEGACY_LAST)]);
   if (!record?.plan.finale || !pick) return null;
   return { n: LEGACY_LAST, from: finaleWindow(record.plan)?.from ?? record.plan.from, to: record.plan.to, game: { slug: pick.slug, title: pick.title, artist: pick.artist, origin: pick.origin }, bonus: null, space: null,
-    winEth: eth4(BigInt(record.plan.finale.wei)), plays: 0, top: rowsOf(record.plan.finale.winners).slice(0, 3), paid: record.status === 'paid' };
+    winEth: eth4(BigInt(record.plan.finale.wei)), plays: 0, carried: 0, top: rowsOf(record.plan.finale.winners).slice(0, 3), paid: record.status === 'paid' };
 }
 
 /** The hub's document: the stage of the latest launch and its final. */
@@ -190,11 +208,11 @@ async function readLive(deps: JackpotDeps): Promise<LiveDoc> {
   const base = { updatedAt: new Date(now).toISOString(), welcomeLeft };
   if (!launch) { const last = await legacyFinal(deps); return { ...base, stage: last ? 'after' : 'none', final: last }; }
   const stage = stageOf(now, launch), kept = stage === 'after' ? await readWeek(deps, launch.n) : null;
-  let credits = 0, prize = BigInt(launch.baseWei), winners: Winner[] = [];
-  if (kept?.plan.finale) { credits = kept.plan.credits; prize = BigInt(kept.plan.finale.wei); winners = kept.plan.finale.winners; }
-  else if (stage !== 'before') ({ credits, prize, winners } = await finalNow(deps, launch, now));
+  let credits = 0, carried = 0, prize = BigInt(launch.baseWei), winners: Winner[] = [];
+  if (kept?.plan.finale) { credits = kept.plan.credits; carried = kept.plan.carried ?? 0; prize = BigInt(kept.plan.finale.wei); winners = kept.plan.finale.winners; }
+  else ({ credits, carried, prize, winners } = await finalNow(deps, launch, now));   // before its window too: the carried plays already count
   return { ...base, stage, final: { n: launch.n, from: launch.from, to: launch.to, game: { slug: launch.slug, title: launch.title, artist: launch.artist, origin: launch.origin }, bonus: launch.bonus ?? null,
-    space: launch.space ?? null, winEth: eth4(prize), plays: credits, top: rowsOf(winners).slice(0, 3), paid: kept?.status === 'paid' } };
+    space: launch.space ?? null, winEth: eth4(prize), plays: credits, carried, top: rowsOf(winners).slice(0, 3), paid: kept?.status === 'paid' } };
 }
 
 /** GET /finale.json. The last good document if a source fails; nothing but an error if there is none. */
@@ -242,7 +260,10 @@ async function adminLaunch(deps: JackpotDeps, body: Record<string, unknown>, adm
     }
   }
   const closed = [...(await legacyFinalRows(deps)), ...(await allLaunches(deps)).filter((l) => Date.parse(l.to) <= now).map((l) => ({ n: l.n, title: l.title, artist: l.artist, to: l.to }))].reverse();
-  return { status: 200, body: { ok: true, launch: launch ? { ...launch, stage: stageOf(now, launch) } : null, offered: games.filter((g) => g.status === 'live').map((g) => ({ appId: g.appId, title: g.title, artist: g.artist.name || 'no artist yet' })), closed } };
+  // no final on: the paid plays already waiting for the next one (null when the report cannot be read, or in a draft)
+  const next = Math.max(LEGACY_LAST, Number(await deps.store.getText('launch-last.json')) || 0) + 1;
+  const waiting = launch && Date.parse(launch.to) > now ? null : await sinceOf(deps, next).then((since) => spentSince(deps, since, now)).catch(() => null);
+  return { status: 200, body: { ok: true, launch: launch ? { ...launch, stage: stageOf(now, launch) } : null, waiting, offered: games.filter((g) => g.status === 'live').map((g) => ({ appId: g.appId, title: g.title, artist: g.artist.name || 'no artist yet' })), closed } };
 }
 async function legacyFinalRows(deps: JackpotDeps): Promise<{ n: number; title: string; artist: string; to: string }[]> {
   const pick = await readPick(deps, LEGACY_LAST), week = closedWeeks(deps.now()).find((w) => w.n === LEGACY_LAST);

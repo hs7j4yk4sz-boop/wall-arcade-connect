@@ -19,7 +19,18 @@ const entry = (n: number, score: number, ensName: string | null = null): Entry =
 const board = [entry(9, 9999, 'artist.eth'), entry(1, 900, 'one.eth'), entry(2, 800), entry(3, 700), entry(4, 600), entry(5, 500), entry(6, 400)];
 const FORM = { appId: uuid(2), date: '2026-11-13', time: '16:00', hours: 7, prize: '0.1', bonus: ' + a coffee NFT  for the top 10 ', space: 'https://twitter.com/i/spaces/1ABCdefGHIjk' };
 
-function stand(now: number, credits = 46): JackpotDeps & { map: Map<string, string>; asked: string[]; at(t: number): void } {
+// The arcade's paid plays, timed: week 2's (paid the old way, never carried), before final 3 (carried: another game, and its
+// own game before its window), its 46 in its window, another game during it (carried), and after it closes (for final 4).
+const PLAYS: [string, number, number][] = [['2026-11-05T12:00:00Z', 1, 7], ['2026-11-10T12:00:00Z', 1, 5], ['2026-11-12T12:00:00Z', 2, 4], ['2026-11-13T17:00:00Z', 2, 46], ['2026-11-13T17:30:00Z', 1, 2], ['2026-11-14T08:00:00Z', 1, 6]];
+function usage(from: string, to: string): unknown {
+  const per = new Map<number, number>();
+  for (const [t, g, n] of PLAYS) if (Date.parse(t) >= Date.parse(from) && Date.parse(t) < Date.parse(to)) per.set(g, (per.get(g) ?? 0) + n);
+  const all = [...per.values()].reduce((a, b) => a + b, 0);
+  return { groupId: '60faaf46-ba4b-460c-a82a-adb852371a94', from, to, page: { hasMore: false, nextCursor: null }, totals: { capturedPlays: String(all), completedPlays: String(all), creditsConsumed: String(all) },
+    games: [...per].map(([g, n]) => ({ appId: uuid(g), title: g === 1 ? 'UNBREAKABLE' : 'GATE RUSH', capturedPlays: String(n), completedPlays: String(n), creditsConsumed: String(n) })) };
+}
+
+function stand(now: number): JackpotDeps & { map: Map<string, string>; asked: string[]; at(t: number): void } {
   const map = new Map<string, string>(), asked: string[] = [];
   let clock = now;
   const fetchStub = (async (url: string, init?: RequestInit) => {
@@ -27,7 +38,7 @@ function stand(now: number, credits = 46): JackpotDeps & { map: Map<string, stri
     if (u === 'https://studio.superrare.com/auth/cli/exchange') return Response.json({ sessionToken: 'jwt_test' });
     if (u.includes('/scoring/leaderboard')) { asked.push(u); return Response.json({ entries: board }); }
     const body = JSON.parse(String(init?.body ?? '{}')) as { action?: string; from?: string; to?: string };
-    if (body.action === 'get-credit-group-usage') { asked.push(`usage ${body.from} ${body.to}`); return Response.json({ groupId: '60faaf46-ba4b-460c-a82a-adb852371a94', from: body.from, to: body.to, page: { hasMore: false, nextCursor: null }, totals: { capturedPlays: String(credits), completedPlays: String(credits), creditsConsumed: String(credits + 3) }, games: [{ appId: uuid(2), title: 'GATE RUSH', capturedPlays: String(credits), completedPlays: String(credits), creditsConsumed: String(credits) }, { appId: uuid(1), title: 'UNBREAKABLE', capturedPlays: '3', completedPlays: '3', creditsConsumed: '3' }] }); }
+    if (body.action === 'get-credit-group-usage') { asked.push(`usage ${body.from} ${body.to}`); return Response.json(usage(body.from as string, body.to as string)); }
     throw new Error(`unexpected ${u}`);
   }) as typeof fetch;
   return { map, asked, at: (t) => { clock = t; }, fetch: fetchStub, now: () => clock, token: 'slk_test', rpc: async () => null, finale: true, store: { getText: async (k) => map.get(k) ?? null, set: async (k, v) => { map.set(k, v); } },
@@ -37,9 +48,10 @@ const live = async (deps: JackpotDeps): Promise<LiveDoc> => await (await handleF
 const launch = (deps: JackpotDeps, body: Record<string, unknown> = FORM): Promise<{ status: number; body: { error?: string; launch?: Launch & { stage: string }; closed?: { n: number }[]; offered?: { title: string }[] } }> =>
   adminJackpot(deps, { action: 'launch-new', ...body }, '0xadmin') as never;
 
-test('the prize: 0.1 ETH and half of each paid play of the final, four decimals; 40 / 25 / 15 / 12 / 8 % of it, the artist out', () => {
+test('the prize: 0.1 ETH, half of each paid play of the final and the whole of each carried one, four decimals; 40 / 25 / 15 / 12 / 8 % of it, the artist out', () => {
   assert.equal(eth4(prizeWei(10n ** 17n, 46)), '0.1023');
   assert.equal(eth4(prizeWei(10n ** 17n, 0)), '0.1000');
+  assert.equal(eth4(prizeWei(10n ** 17n, 46, 11)), '0.1034', '11 plays outside the final: 0.0011 more');
   const prize = prizeWei(10n ** 17n, 46), w = winnersOf(board, ARTIST, prize);
   assert.deepEqual(w.map((x) => [x.rank, x.name, ethOf(x.wei)]), [[1, 'one.eth', '0.04092'], [2, '0x0202…0202', '0.025575'], [3, '0x0303…0303', '0.015345'], [4, '0x0404…0404', '0.012276'], [5, '0x0505…0505', '0.008184']]);
   assert.equal(w.reduce((s, x) => s + BigInt(x.wei), 0n), prize);
@@ -53,13 +65,16 @@ test('the stages: none before any launch, before, live for its window, after unt
 
 test('the plan: the winners and the artist\'s 25% in the lines, NFC\'s 25% and an empty place stay, and are said', () => {
   const l = launchOf(FORM, GAMES, 3, Date.parse('2026-11-08T12:00:00Z'), 'admin') as Launch;
-  const prize = prizeWei(10n ** 17n, 46), plan = finalPlan(l, 46, winnersOf(board.slice(0, 4), ARTIST, prize));
+  const prize = prizeWei(10n ** 17n, 46), plan = finalPlan(l, 46, 0, winnersOf(board.slice(0, 4), ARTIST, prize));
   assert.equal(plan.lines.length, 4);                                    // 3 winners and the artist
   assert.deepEqual(plan.lines.at(-1), { wallet: ARTIST, wei: String(1_150_000_000_000_000n), name: 'K4NCUN0', for: ['GATE RUSH: artist, 25% of the final'] });
   assert.equal(ethOf(plan.sendWei), '0.08299');                         // 0.04092 + 0.025575 + 0.015345 + 0.00115
   assert.match(plan.held.join(' | '), /NFC's 25%: 0\.00115 ETH stays.*2 places with no winner: 0\.02046 ETH stays/);
   assert.equal(plan.wallWei, '0');
   assert.equal(plan.finale?.wei, String(prize));
+  const carried = finalPlan(l, 46, 11, winnersOf(board, ARTIST, prizeWei(10n ** 17n, 46, 11)));
+  assert.deepEqual([carried.carried, ethOf(carried.finale?.wei ?? '0'), ethOf(carried.lines.at(-1)?.wei ?? '0'), carried.held[0]], [11, '0.1034', '0.00115', 'NFC\'s 25%: 0.00115 ETH stays in the treasury'],
+    'the carried plays: all to the prize, nothing to the artist, nothing to NFC');
 });
 
 test('LAUNCH THE WEEK: the form checked, Lisbon time, the space as x.com; nothing on the hub before the click; one final at a time', async () => {
@@ -97,17 +112,19 @@ test('the final on: its bonus line and space change until it closes; cancelled o
   assert.equal((await launch(early)).body.launch?.n, 3, 'the number is free again');
 });
 
-test('/finale.json: before (no source read), live (the plays so far, WIN, the top 3 now), after (the winners kept, paid or not)', async () => {
+test('/finale.json: before (WIN with the carried plays, no board read), live (the plays so far, WIN, the top 3 now), after (the winners kept, paid or not)', async () => {
   const deps = stand(Date.parse('2026-11-08T12:00:00Z'));
   await launch(deps);
   deps.asked.length = 0;
   const before = await live(deps);
   assert.deepEqual([before.stage, before.final?.game.title, before.final?.winEth, before.final?.bonus, before.final?.top.length], ['before', 'GATE RUSH', '0.1000', '+ a coffee NFT for the top 10', 0]);
-  assert.equal(deps.asked.length, 0);
+  assert.deepEqual(deps.asked, ['usage 2026-11-06T23:00:00.000Z 2026-11-08T12:00:00.000Z'], 'from the close of week 2; week 2\'s own plays are not carried');
+  deps.at(Date.parse('2026-11-12T18:00:00Z'));
+  assert.deepEqual([(await live(deps)).final?.carried, (await live(deps)).final?.winEth], [9, '0.1009'], 'another game, and the game of the week before its window');
   deps.at(Date.parse('2026-11-13T18:00:00Z'));
   const now = await live(deps);
-  assert.deepEqual([now.stage, now.final?.plays, now.final?.winEth], ['live', 46, '0.1023']);
-  assert.deepEqual(now.final?.top.map((r) => [r.rank, r.name, r.score, r.eth]), [[1, 'one.eth', 900, '0.04092'], [2, '0x0202…0202', 800, '0.025575'], [3, '0x0303…0303', 700, '0.015345']]);
+  assert.deepEqual([now.stage, now.final?.plays, now.final?.carried, now.final?.winEth], ['live', 46, 11, '0.1034']);
+  assert.deepEqual(now.final?.top.map((r) => [r.rank, r.name, r.score, r.eth]), [[1, 'one.eth', 900, '0.04136'], [2, '0x0202…0202', 800, '0.02585'], [3, '0x0303…0303', 700, '0.01551']]);
   assert.ok(deps.asked.includes('usage 2026-11-13T16:00:00.000Z 2026-11-13T18:00:00.000Z'), 'the window so far, its game only');
   assert.ok(!JSON.stringify(now).includes(wallet(1)), 'names, never wallets');
   deps.at(Date.parse('2026-11-14T10:00:00Z'));
@@ -138,7 +155,7 @@ test('PAY: a final is calculated once closed, numbered after week 2; its send ha
   deps.at(Date.parse('2026-11-14T10:00:00Z'));
   const r = await adminJackpot(deps, { action: 'jackpot' }, 'admin') as { body: { weeks: WeekRecord[] } };
   const final = r.body.weeks[0] as WeekRecord;
-  assert.deepEqual([final.plan.n, final.plan.credits, final.plan.finale?.winners.length, ethOf(final.plan.finale?.wei ?? '0')], [3, 46, 5, '0.1023']);
+  assert.deepEqual([final.plan.n, final.plan.credits, final.plan.carried, final.plan.finale?.winners.length, ethOf(final.plan.finale?.wei ?? '0')], [3, 46, 11, 5, '0.1034']);
   const lines = final.plan.lines.map((l) => ({ wallet: l.wallet, wei: BigInt(l.wei) }));
   const rpc = (input: string) => async (method: string): Promise<unknown> => (method === 'eth_getTransactionByHash' ? { from: TREASURY, to: DISPERSE, value: `0x${BigInt(final.plan.sendWei).toString(16)}`, input } : { status: '0x1' });
   assert.deepEqual(await readPayment({ rpc: rpc(encodeDisperse(lines)) }, final.plan, HASH), { state: 'paid', wall: '' });
@@ -146,8 +163,8 @@ test('PAY: a final is calculated once closed, numbered after week 2; its send ha
   const csv = await adminJackpot(deps, { action: 'finale-top10', week: 3 }, 'admin') as { status: number; body: { rows: { wallet: string }[]; csv: string } };
   assert.equal(csv.status, 200);
   assert.deepEqual(csv.body.rows.map((x) => x.wallet), [1, 2, 3, 4, 5, 6].map(wallet), 'the artist out');
-  const list = await adminJackpot(deps, { action: 'launch' }, 'admin') as { body: { closed: { n: number }[]; launch: { stage: string } } };
-  assert.deepEqual([list.body.closed.map((c) => c.n), list.body.launch.stage], [[3], 'after']);
+  const list = await adminJackpot(deps, { action: 'launch' }, 'admin') as { body: { closed: { n: number }[]; launch: { stage: string }; waiting: number } };
+  assert.deepEqual([list.body.closed.map((c) => c.n), list.body.launch.stage, list.body.waiting], [[3], 'after', 6], 'the plays since final 3 closed wait for final 4');
 });
 
 test('earnings: the final so far, its plays, prize, the artist\'s and NFC\'s 25%, the winners', async () => {
@@ -156,5 +173,5 @@ test('earnings: the final so far, its plays, prize, the artist\'s and NFC\'s 25%
   deps.at(Date.parse('2026-11-13T18:00:00Z'));
   await refreshJackpot(deps);
   const d = await (await handleEarnings(deps)).json() as EarningsDoc;
-  assert.deepEqual([d.final?.n, d.final?.plays, d.final?.prizeEth, d.final?.artistEth, d.final?.nfcEth, d.final?.winners.length, d.final?.closed], [3, 46, '0.1023', '0.00115', '0.00115', 5, false]);
+  assert.deepEqual([d.final?.n, d.final?.plays, d.final?.carried, d.final?.carriedEth, d.final?.prizeEth, d.final?.artistEth, d.final?.nfcEth, d.final?.winners.length, d.final?.closed], [3, 46, 11, '0.0011', '0.1034', '0.00115', '0.00115', 5, false]);
 });

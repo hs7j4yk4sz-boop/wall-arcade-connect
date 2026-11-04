@@ -20,6 +20,9 @@ test('the seed: the four live games in the hub\'s order, each its frame of play 
   assert.match(html, /<img class="th" src="shots\/the-morning-brew\.jpg"/, 'else the clip\'s poster');
   assert.ok(!html.includes('<video'), 'stills only in the list');
   assert.match(html, /href="https:\/\/k6ag9vxz\.srstudio\.dev\/" data-app="1c10c96c-bf88-471c-88af-7f23a992a7ea"/);
+  assert.match(html, /href="https:\/\/7x2phv5j\.srstudio\.dev\/\?practice" data-app="c5285ae3/, 'ours open on their practice');
+  assert.match(html, /href="https:\/\/yfq52eu3\.srstudio\.dev\/\?practice" data-app="5932be45/);
+  assert.ok(!/sy3mgnnh\.srstudio\.dev\/\?practice/.test(html), 'an artist\'s game opens as it is');
   assert.ok(!/Pot|leader|By /i.test(html), 'the picture and the name, nothing else');
   assert.ok(!/WALL KART|TAP THE NAME/.test(html), 'pending and hidden games are not on the hub');
 });

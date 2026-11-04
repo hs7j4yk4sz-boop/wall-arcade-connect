@@ -127,6 +127,7 @@ dialog::backdrop{background:rgba(20,22,31,.6)}
     <ol>
       <li>Every game is free. Only the final counts: once a week, the game of the week, live on X, 1 credit a play.</li>
       <li>The prize: 0.1 ETH from NFC plus half of every play of the final, to the top 5 (40 / 25 / 15 / 12 / 8 %).</li>
+      <li>Paid plays outside the final add to the next final's prize.</li>
       <li>Free entries: the people of the wall get 3 every week, a new wallet gets 5.</li>
       <li>The artist of the week gets 25% of the final's plays. Everything is paid on Saturday.</li>
     </ol>
@@ -190,6 +191,10 @@ dialog::backdrop{background:rgba(20,22,31,.6)}
    to draw the list into the page at build time. */
 var CARDS_SITE = 'https://wall-arcade-cards.netlify.app';
 function gEsc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+/* our games (UNBREAKABLE, FULL ROW) open straight on their free practice (src/shell/app.ts, ?practice); the artists' games
+   open as they are, their free mode one tap away */
+var PRACTICE_LINK = { 'unbreakable': 1, 'full-row': 1 };
+function freeLink(g) { return g.origin + '/' + (PRACTICE_LINK[g.slug] ? '?practice' : ''); }
 function liveGames(games) {
   return (Array.isArray(games) ? games : []).filter(function (g) {
     return g && g.status === 'live' && /^https:\/\/[a-z0-9]+\.srstudio\.dev$/.test(g.origin) && /^[0-9a-f-]{36}$/.test(g.appId) && /^[a-z0-9-]+$/.test(g.slug);
@@ -209,7 +214,7 @@ function gameMedia(g, clips, stills, cls, still) {
 /** MORE GAMES: every live game but the game of the week (`skip`), in the hub's order */
 function gameList(games, clips, stills, skip) {
   return liveGames(games).filter(function (g) { return g.slug !== skip; }).map(function (g) {
-    return '<li data-game="' + g.slug + '"><a href="' + g.origin + '/" data-app="' + g.appId + '" target="_blank" rel="noopener">' + gameMedia(g, clips, stills, 'th', true) +
+    return '<li data-game="' + g.slug + '"><a href="' + freeLink(g) + '" data-app="' + g.appId + '" target="_blank" rel="noopener">' + gameMedia(g, clips, stills, 'th', true) +
       '<h3>' + gEsc(String(g.title).toUpperCase()) + '</h3></a></li>';
   }).join('');
 }
@@ -257,7 +262,7 @@ function drawWeek(d) {
   top.hidden = !on;
   if (on) top.innerHTML = f.top.length ? topRows(f.top, false) : '<p class="empty">No score yet. Be the first.</p>';
   var play = document.getElementById('wPlay');
-  play.href = g.origin + '/'; play.textContent = on ? 'PLAY · 1 CREDIT' : 'PLAY';
+  play.href = on ? g.origin + '/' : freeLink(g); play.textContent = on ? 'PLAY · 1 CREDIT' : 'PLAY';
   show('wFree', !on);
   var space = document.getElementById('wSpace');
   space.hidden = !(on && f.space && /^https:\/\/x\.com\/i\/spaces\/[A-Za-z0-9]+\/?$/.test(f.space));

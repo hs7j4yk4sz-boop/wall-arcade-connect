@@ -8,7 +8,7 @@ import { DISPERSE, encodeDisperse } from '../cards/src/disperse.js';
 import { LEGACY_LAST } from '../cards/src/cycle.js';
 import { ethOf, type GameShare, type PayLine, type PlanFinale } from '../cards/src/jackpot.js';
 
-type Plan = { n: number; from: string; to: string; credits: number; totalWei: string; games: GameShare[]; lines: PayLine[]; wallWei: string; sendWei: string; heldWei: string; held: string[]; finale?: PlanFinale };
+type Plan = { n: number; from: string; to: string; credits: number; carried?: number; totalWei: string; games: GameShare[]; lines: PayLine[]; wallWei: string; sendWei: string; heldWei: string; held: string[]; finale?: PlanFinale };
 type WeekRecord = { plan: Plan; status: 'due' | 'sent' | 'paid'; hash?: string; wall?: string; sentAt?: string; paidAt?: string; note?: string; manual?: true; hashes?: string[] };
 type WeekView = WeekRecord | { n: number; error: string };
 type Answer = { code: number; data: { weeks?: WeekView[]; treasury?: string; error?: string } };
@@ -114,7 +114,7 @@ export function mountJackpot({ wallet: standIn, call, el }: Mount): { load(): Pr
   function weekCard(week: WeekRecord): HTMLElement {
     const { plan } = week, card = el('div', { class: 'week', id: `week-${plan.n}` });
     const final = plan.n > LEGACY_LAST;                         // a final of the cycle (cards/src/cycle.ts): no game table, no wall line
-    card.append(el('h3', {}, final ? `Final ${plan.n}: ${plan.finale?.title ?? ''}, ${plan.credits} paid plays, WIN ${ethOf(plan.finale?.wei ?? '0')} ETH` : `Week ${plan.n}: ${plan.credits} credits, ${ethOf(plan.totalWei)} ETH${plan.finale ? ` + the finale's ${ethOf(plan.finale.wei)}` : ''}`),
+    card.append(el('h3', {}, final ? `Final ${plan.n}: ${plan.finale?.title ?? ''}, ${plan.credits} paid plays${plan.carried ? ` + ${plan.carried} carried` : ''}, WIN ${ethOf(plan.finale?.wei ?? '0')} ETH` : `Week ${plan.n}: ${plan.credits} credits, ${ethOf(plan.totalWei)} ETH${plan.finale ? ` + the finale's ${ethOf(plan.finale.wei)}` : ''}`),
       el('p', { class: 'meta' }, `${day(plan.from)} to ${day(plan.to)} · ${week.status === 'paid' ? `paid${week.manual ? ' by hand' : ''} ${day(week.paidAt ?? '')}` : week.status === 'sent' ? 'sent, not confirmed' : 'to pay'}`));
     if (plan.games.length && !final) card.append(table(plan));
     if (plan.finale) card.append(el('p', { class: 'meta' }, `${final ? 'The final' : 'Finale'}: ${plan.finale.title} by ${plan.finale.artist}, ${plan.finale.winners.length} of 5 places, ${ethOf(plan.finale.wei)} ETH${final ? '' : ' from NFC'}. ${plan.finale.winners.map((w) => `#${w.rank} ${w.name} ${w.score}`).join(' · ')}`));

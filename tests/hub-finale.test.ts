@@ -134,15 +134,16 @@ test('MORE GAMES: two columns on a phone, a frame of play and the name; the foot
   }
 });
 
-test('the (i): How it works in four lines, the free entries; people.html holds the people of the wall', { skip: !CHROME }, async () => {
+test('the (i): How it works in five lines (the four asked, and the carried plays), the free entries; people.html holds the people of the wall', { skip: !CHROME }, async () => {
   const page = await open(HUB, real, '/', () => doc('before'));
   await page.click('#infoBtn');
   const lines = await page.locator('#how ol li').allInnerTexts();
-  assert.equal(lines.length, 4);
+  assert.equal(lines.length, 5);
   assert.match(lines[0] as string, /Every game is free\. Only the final counts/);
   assert.match(lines[1] as string, /0\.1 ETH from NFC plus half of every play of the final, to the top 5 \(40 \/ 25 \/ 15 \/ 12 \/ 8 %\)/);
-  assert.match(lines[2] as string, /people of the wall get 3 every week, a new wallet gets 5/);
-  assert.match(lines[3] as string, /artist of the week gets 25% of the final's plays\. Everything is paid on Saturday/);
+  assert.equal(lines[2], 'Paid plays outside the final add to the next final\'s prize.');
+  assert.match(lines[3] as string, /people of the wall get 3 every week, a new wallet gets 5/);
+  assert.match(lines[4] as string, /artist of the week gets 25% of the final's plays\. Everything is paid on Saturday/);
   assert.equal(await page.locator('#how h2').count(), 1, 'How it works once');
   assert.equal(await text(page, 'welcomeClaim'), 'GET MY 5 FREE ENTRIES');
   await page.context().close();

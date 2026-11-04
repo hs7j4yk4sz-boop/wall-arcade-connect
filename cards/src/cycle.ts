@@ -3,6 +3,8 @@
 // shows before he clicks. During the window a play of that game costs 1 credit (0.0001 ETH), and only those plays count:
 //   50% of each to the prize, on top of NFC's: "WIN 0.1023 ETH", split over the top 5 as 40 / 25 / 15 / 12 / 8 %;
 //   25% to the game's artist; 25% to NFC, which stays in the treasury.
+// Every other paid play since the last final closed (any game, the game of the week before its window included) is carried:
+// all of its credit goes to this final's prize, nothing to an artist, no pot. One payment a week: the final's.
 // The artist is out of their own prizes. A place nobody took stays in the treasury. Once closed, the home shows the winners
 // ("Paid Saturday") and "Next final: soon" until the next launch. Weeks 1 and 2 were the old weekly model (cards/src/jackpot.ts);
 // the finals go on from n = 3, kept as week-<n>.json like them, so PAY and MARK PAID work the same. Everything here is pure.
@@ -30,8 +32,8 @@ export function stageOf(now: number, launch: Pick<Launch, 'from' | 'to'> | null)
   return now < Date.parse(launch.to) ? 'live' : 'after';
 }
 
-/** What the paid plays add: half of each credit (0.00005 ETH). */
-export const prizeWei = (baseWei: bigint, credits: number): bigint => baseWei + BigInt(credits) * CREDIT_WEI / 2n;
+/** What the paid plays add: half of each credit of the final (0.00005 ETH), the whole of each carried one (0.0001 ETH). */
+export const prizeWei = (baseWei: bigint, credits: number, carried = 0): bigint => baseWei + BigInt(credits) * CREDIT_WEI / 2n + BigInt(carried) * CREDIT_WEI;
 /** "0.1023": the prize, four decimals, rounded down. */
 export function eth4(wei: bigint): string {
   const units = wei / 100_000_000_000_000n;
@@ -49,8 +51,8 @@ export function winnersOf(entries: Entry[], artistWallet: string | null, prize: 
 
 /** The final's payment, in the shape of a week (cards/src/jackpot.ts), so the admin page's PAY reads it as one: the winners and
  *  the artist's 25% in the lines; NFC's 25% and any place nobody took stay in the treasury, and are said. */
-export function finalPlan(launch: Launch, credits: number, winners: Winner[]): Plan {
-  const wei = BigInt(credits) * CREDIT_WEI, prize = prizeWei(BigInt(launch.baseWei), credits), artistWei = wei * 25n / 100n, nfcWei = wei - wei / 2n - artistWei;
+export function finalPlan(launch: Launch, credits: number, carried: number, winners: Winner[]): Plan {
+  const wei = BigInt(credits) * CREDIT_WEI, prize = prizeWei(BigInt(launch.baseWei), credits, carried), artistWei = wei * 25n / 100n, nfcWei = wei - wei / 2n - artistWei;
   const lines = new Map<string, PayLine>(), held: string[] = [];
   const pay = (wallet: string, amount: bigint, name: string, why: string): void => {
     if (amount <= 0n) return;
@@ -66,7 +68,7 @@ export function finalPlan(launch: Launch, credits: number, winners: Winner[]): P
   else if (artistWei > 0n) { heldWei += artistWei; held.push(`${launch.title}: no artist wallet, ${ethOf(artistWei)} ETH stays in the treasury`); }
   const sent = [...lines.values()].reduce((sum, l) => sum + BigInt(l.wei), 0n);
   return {
-    n: launch.n, from: launch.from, to: launch.to, credits, totalWei: String(wei),
+    n: launch.n, from: launch.from, to: launch.to, credits, carried, totalWei: String(wei),
     games: [{ appId: launch.appId, slug: launch.slug, title: launch.title, credits, wei: String(wei), best: null, artist: launch.artist, artistWallet: launch.artistWallet, ours: !launch.artistWallet, bestWei: String(wei / 2n), artistWei: String(artistWei), wallWei: '0' }],
     lines: [...lines.values()], wallWei: '0', sendWei: String(sent), heldWei: String(heldWei), held,
     finale: { title: launch.title, artist: launch.artist, winners, wei: String(prize) },

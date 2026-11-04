@@ -31,6 +31,6 @@ export function jackpotDeps(): JackpotDeps {
  *  so a draft counts no paid play of a final (its ?demo= shows them). */
 export function draftDeps(): JackpotDeps {
   const deps = jackpotDeps();
-  return { ...deps, token: undefined, finale: true, credits: async () => 0,
+  return { ...deps, token: undefined, finale: true, plays: async () => ({ credits: 0, carried: 0 }),
     store: { getText: async (key) => (key === 'live.json' ? null : deps.store.getText(key)), set: async () => undefined } };
 }

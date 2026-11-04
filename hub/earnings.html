@@ -68,7 +68,7 @@ function draw(d) {
   if (!f) { $('message').textContent = 'No final has started yet. Next final: soon.'; $('message').hidden = false; $('list').hidden = true; return; }
   $('week').textContent = 'Final ' + f.n + ' · ' + f.title + ' by ' + f.artist + ' · ' + (f.closed ? 'closed ' : 'ends ') + lisbon(f.to) + ' Lisbon';
   $('total').textContent = 'WIN ' + f.prizeEth + ' ETH';
-  $('when').textContent = f.plays + (f.plays === 1 ? ' paid play' : ' paid plays') + ' · the artist ' + f.artistEth + ' ETH · NFC ' + f.nfcEth + ' ETH · updated ' + lisbon(d.updatedAt);
+  $('when').textContent = f.plays + (f.plays === 1 ? ' paid play' : ' paid plays') + (f.carried ? ' · ' + f.carried + ' outside the final, +' + f.carriedEth + ' ETH' : '') + ' · the artist ' + f.artistEth + ' ETH · NFC ' + f.nfcEth + ' ETH · updated ' + lisbon(d.updatedAt);
   $('rows').replaceChildren.apply($('rows'), f.winners.map(function (w) {
     var row = document.createElement('div');
     row.className = 'row';

@@ -7,17 +7,17 @@
   var demoing = ['before', 'live', 'after', 'transition'].indexOf(mode) >= 0, HOUR = 36e5, start = Date.now();
   var GAME = { slug: 'dirty-signals-radio', title: 'Dirty Signals Radio', artist: 'Bully Meow', origin: 'https://sy3mgnnh.srstudio.dev' };
   var BONUS = '+ a coffee NFT for the top 10', SPACE = 'https://x.com/i/spaces/1demoDEMOdemo';
-  var names = ['player-one.eth', 'player-two.eth', '0x1234…abcd'], scores = [31240, 28615, 27102], plays = 46;
+  var names = ['player-one.eth', 'player-two.eth', '0x1234…abcd'], scores = [31240, 28615, 27102], plays = 46, carried = 37;
   function iso(t) { return new Date(t).toISOString(); }
-  function win() { var units = 1000 + Math.floor(plays * 5 / 10); return (units / 1e4).toFixed(4); }   // 0.1 ETH + 0.00005 a play, four decimals
+  function win(final) { var units = 1000 + carried + (final ? Math.floor(plays * 5 / 10) : 0); return (units / 1e4).toFixed(4); }   // 0.1 ETH + 0.0001 a carried play + 0.00005 a play of the final, four decimals
   function doc() {
     var friday = new Date(start), f;
     friday.setDate(friday.getDate() + ((5 - friday.getDay() + 7) % 7 || 7)); friday.setUTCHours(16, 0, 0, 0);
-    var top = names.map(function (name, i) { return { rank: i + 1, name: name, score: scores[i], eth: (Number(win()) * [0.4, 0.25, 0.15][i]).toFixed(5).replace(/0+$/, '') }; });
+    var top = names.map(function (name, i) { return { rank: i + 1, name: name, score: scores[i], eth: (Number(win(true)) * [0.4, 0.25, 0.15][i]).toFixed(5).replace(/0+$/, '') }; });
     if (mode === 'before') f = { from: iso(friday), to: iso(friday.getTime() + 7 * HOUR), top: [], plays: 0 };
     else if (mode === 'live') f = { from: iso(start - 4 * HOUR), to: iso(start + 3 * HOUR), top: top, plays: plays };
     else f = { from: iso(start - (mode === 'after' ? 12 : 80) * HOUR), to: iso(start - (mode === 'after' ? 5 : 73) * HOUR), top: top, plays: plays, paid: mode === 'transition' };
-    f.n = 3; f.game = GAME; f.bonus = BONUS; f.space = SPACE; f.winEth = mode === 'before' ? '0.1000' : win(); f.paid = Boolean(f.paid);
+    f.n = 3; f.game = GAME; f.bonus = BONUS; f.space = SPACE; f.carried = carried; f.winEth = win(mode !== 'before'); f.paid = Boolean(f.paid);
     return { updatedAt: iso(Date.now()), stage: mode === 'transition' ? 'after' : mode, final: f, welcomeLeft: 71 };
   }
   var realFetch = window.fetch;

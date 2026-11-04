@@ -23,7 +23,7 @@ const BOARD = [entry(9, 'demo-artist.eth', 9800), ...[9120, 8760, 7340, 6010, 55
 let launch: Launch | null = null;
 const closed = [{ n: 2, title: 'GATE RUSH', artist: 'Demo Artist', to: WEEK.to }];
 const offered = GAMES.map((g) => ({ appId: g.appId, title: g.title, artist: g.artist.name }));
-const launched = (): unknown => ({ ok: true, launch: launch && { ...launch, stage: stageOf(Date.now(), launch) }, offered, closed });
+const launched = (): unknown => ({ ok: true, launch: launch && { ...launch, stage: stageOf(Date.now(), launch) }, waiting: launch && stageOf(Date.now(), launch) !== 'after' ? null : 37, offered, closed });
 const weeks = (): unknown => ({ ok: true, weeks: [week], treasury: TREASURY, disperse: DISPERSE });
 
 export const demo = {

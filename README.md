@@ -268,10 +268,14 @@ the game, the day and hour of its final (Lisbon time), its length (7 h by defaul
 line and the X space. Nothing shows on the hub before the click. During the final a play of that game costs 1 credit; only
 those plays count, and the board of the window gives the top 5. The prize shown live is NFC's plus 50% of each paid play
 ("WIN 0.1023 ETH"), split 40 / 25 / 15 / 12 / 8 % over the top 5, the artist out; 25% to the game's artist, 25% to NFC (it
-stays in the treasury). The closed final is kept as `week-<n>.json` (n from 3), so PAY and MARK PAID work as for weeks 1 and
+stays in the treasury). Every other paid play since the last final closed (any game, the game of the week before its window
+included) is carried: its whole credit goes to this final's prize, nothing to an artist, no pot. One payment a week, the
+final's; earnings shows only the final. The first final carries from the close of week 2. The closed final is kept as `week-<n>.json` (n from 3), so PAY and MARK PAID work as for weeks 1 and
 2, with no wall line. The home: BEFORE (the countdown), LIVE (the top 3, PLAY · 1 CREDIT), then the last final's winners and
 "Next final: soon" until the next launch. `cards/src/cycle.ts`, `cards/src/jackpot-service.ts`, `hub/admin-launch.ts`.
 `/pot` answers no amount, so the "Jackpot … ETH" line leaves every game built from the kit; ours show "This week's final: … →".
+Our games offer the paid run only while their own final is live (else practice alone, "Free to play. Only the final counts.");
+`?practice` opens them on practice first, and the hub links them so. The artists' games keep their own buttons.
 
 ## The jackpot and the split (weeks 1 and 2)
 

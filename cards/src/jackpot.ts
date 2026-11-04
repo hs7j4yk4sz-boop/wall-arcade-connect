@@ -19,7 +19,7 @@ export type GameShare = {
 };
 export type PayLine = { wallet: string; wei: string; name: string; for: string[] };
 export type PlanFinale = { title: string; artist: string; winners: Winner[]; wei: string };
-export type Plan = NumberedWeek & { credits: number; totalWei: string; games: GameShare[]; lines: PayLine[]; wallWei: string; sendWei: string; heldWei: string; held: string[]; finale?: PlanFinale };
+export type Plan = NumberedWeek & { credits: number; /** a final's paid plays outside it, carried into its prize */ carried?: number; totalWei: string; games: GameShare[]; lines: PayLine[]; wallWei: string; sendWei: string; heldWei: string; held: string[]; finale?: PlanFinale };
 
 /** The week holding `now`, numbered as on the hub: week 1 is the long first one, then one a week. */
 export function numberedWeek(now: number): NumberedWeek {

@@ -5,7 +5,7 @@
 type Launch = { n: number; title: string; artist: string; from: string; to: string; baseWei: string; bonus?: string; space?: string; stage: 'before' | 'live' | 'after' };
 type Offered = { appId: string; title: string; artist: string };
 type Closed = { n: number; title: string; artist: string; to: string };
-type Answer = { code: number; data: { launch?: Launch | null; offered?: Offered[]; closed?: Closed[]; csv?: string; title?: string; rows?: unknown[]; error?: string } };
+type Answer = { code: number; data: { launch?: Launch | null; waiting?: number | null; offered?: Offered[]; closed?: Closed[]; csv?: string; title?: string; rows?: unknown[]; error?: string } };
 type Mount = { call(body: Record<string, unknown>): Promise<Answer>; el: <K extends keyof HTMLElementTagNameMap>(tag: K, attrs?: Record<string, string>, text?: string) => HTMLElementTagNameMap[K] };
 
 const lisbon = (t: string, opts: Intl.DateTimeFormatOptions): string => new Date(t).toLocaleString('en-GB', { timeZone: 'Europe/Lisbon', ...opts });
@@ -24,12 +24,12 @@ export function mountLaunch({ call, el }: Mount): { load(): Promise<void> } {
   async function apply(body: Record<string, unknown>, done = ''): Promise<boolean> {
     const { code, data } = await call(body);
     if (code !== 200) { say(data.error ?? `The service answered ${code}.`, true); return false; }
-    draw(data.launch ?? null, data.offered ?? [], data.closed ?? []);
+    draw(data.launch ?? null, data.offered ?? [], data.closed ?? [], data.waiting ?? null);
     say(done);
     return true;
   }
 
-  function form(offered: Offered[]): HTMLElement {
+  function form(offered: Offered[], waiting: number | null): HTMLElement {
     const card = el('form', { class: 'week launch', id: 'launchForm' });
     const game = el('select', { 'aria-label': 'The game of the week', name: 'appId' });
     game.append(el('option', { value: '' }, '— pick the game —'));
@@ -41,7 +41,8 @@ export function mountLaunch({ call, el }: Mount): { load(): Promise<void> } {
     const go = el('button', { class: 'btn blue big', type: 'submit' }, 'LAUNCH THE WEEK');
     card.append(el('h3', {}, 'Launch the week'), field('The game', game), field('Final: day', date), field('Final: start, Lisbon time', time), field('Final: hours', hours),
       field('NFC\'s prize, ETH', prize), field('Bonus line (optional)', bonus), field('X space (optional, can wait)', space),
-      el('p', { class: 'meta' }, 'Nothing shows on the hub before this click. During the final a play costs 1 credit: half of it to the prize, 25% to the artist, 25% to NFC.'), go);
+      el('p', { class: 'meta' }, 'Nothing shows on the hub before this click. During the final a play of its game costs 1 credit: half of it to the prize, 25% to the artist, 25% to NFC. Every other paid play since the last final adds its whole credit to the prize.'), go);
+    if (waiting !== null) card.insertBefore(el('p', { class: 'meta', id: 'launchWaiting' }, `Paid plays since the last final: ${waiting}, +${(waiting / 1e4).toFixed(4).replace(/0+$/, '').replace(/\.$/, '')} ETH on this final's prize.`), go);
     card.addEventListener('submit', async (e) => {
       e.preventDefault();
       const picked = offered.find((g) => g.appId === game.value);
@@ -83,9 +84,9 @@ export function mountLaunch({ call, el }: Mount): { load(): Promise<void> } {
     say(`Final ${c.n}: ${data.rows?.length ?? 0} lines downloaded.`);
   }
 
-  function draw(l: Launch | null, offered: Offered[], done: Closed[]): void {
+  function draw(l: Launch | null, offered: Offered[], done: Closed[], waiting: number | null): void {
     const on = l && l.stage !== 'after' ? l : null;
-    box.replaceChildren(on ? current(on) : form(offered), ...done.map(closed));
+    box.replaceChildren(on ? current(on) : form(offered, waiting), ...done.map(closed));
   }
 
   return { async load() { (document.getElementById('launchBox') as HTMLElement).hidden = false; say(''); await apply({ action: 'launch' }); } };

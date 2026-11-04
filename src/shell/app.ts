@@ -195,6 +195,8 @@ export async function startApp(adapter: GameAdapter): Promise<void> {
 
   /* ------------------------------- state -------------------------------- */
   let mode: Mode = 'loading';
+  let paidOpen: boolean | null = null;                       // see showEntry
+  const practiceFirst = new URLSearchParams(location.search).has('practice');
   let busy = false;                 // a sign-in / sign-out / authorization call is in flight
   let flowBusy = false;             // the PLAY sequence is running
   let authenticated = false;
@@ -293,11 +295,20 @@ export async function startApp(adapter: GameAdapter): Promise<void> {
     setPlaying(true);
   }
 
+  /** Every game is free; a paid run counts only in this game's own final (cards/src/cycle.ts). Outside it the entry offers
+   *  practice alone; ?practice (the hub's link to our games) puts practice first even during the final. paidOpen: null until
+   *  /finale.json answers, then whether this game's final is live; true if it cannot be read, so nobody is ever locked out. */
+  function paidShown(): boolean { return paidOpen === true || !practice?.available; }
   function showEntry(status?: string): void {
     stage.setMessage('', { idle: true });
-    overlay('entry', { line: adapter.tagline ?? adapter.lede, status: status ?? '' });
-    actionButton('Play · 1 credit', () => void play(), 'play');
-    if (practice?.available) linkButton('Practice, free', () => startPractice());
+    const paid = paidShown();
+    overlay('entry', { line: adapter.tagline ?? adapter.lede, status: status ?? (paid || paidOpen === null ? '' : 'Free to play. Only the final counts.') });
+    if (paid && !practiceFirst) actionButton('Play · 1 credit', () => void play(), 'play');
+    if (practice?.available) {
+      if (!paid || practiceFirst) actionButton('Practice, free', () => startPractice(), 'play');
+      else linkButton('Practice, free', () => startPractice());
+    }
+    if (paid && practiceFirst) linkButton('Play the final · 1 credit', () => void play(true));
     renderBoard();
   }
   function showBusy(status?: string): void {
@@ -335,7 +346,9 @@ export async function startApp(adapter: GameAdapter): Promise<void> {
   function endActions(): void {
     ui.actions.replaceChildren();
     ui.links.replaceChildren();
-    if (mode === 'practice-end') {
+    if (mode === 'practice-end' && !paidShown()) {
+      actionButton('Practice again', () => startPractice(), 'play');
+    } else if (mode === 'practice-end') {
       actionButton('Play for real · 1 credit', () => void play(), 'play');
       linkButton('practice again', () => startPractice());
     } else {
@@ -412,14 +425,23 @@ export async function startApp(adapter: GameAdapter): Promise<void> {
   if (boardEnds) boardEnds.textContent = '';
   // the game of the week (the card service's /finale.json, cards/src/cycle.ts): "This week's final: DIRTY SIGNALS RADIO →"
   // before and during its final; nothing between two finals or if it cannot be read
+  // and whether a paid run counts here now: only while this game's own final is live
+  const settlePaid = (open: boolean): void => {
+    if (paidOpen !== null) return;
+    paidOpen = open;
+    if (mode === 'entry') showEntry(ui.status.textContent || undefined);
+    else if (mode === 'practice-end') endActions();
+  };
+  window.setTimeout(() => settlePaid(true), 5000);
   void fetch(`${CARD_SERVICE}/finale.json`).then((r) => (r.ok ? r.json() : null)).then((d: { stage?: unknown; final?: { game?: { title?: unknown; origin?: unknown } } } | null) => {
     const game = d?.final?.game;
+    settlePaid(!d || (d.stage === 'live' && game?.origin === location.origin));
     if (!boardEnds || (d?.stage !== 'before' && d?.stage !== 'live') || typeof game?.title !== 'string' || typeof game.origin !== 'string' || !/^https:\/\/[a-z0-9]+\.srstudio\.dev$/.test(game.origin)) return;
     const link = node('a', `This week's final: ${game.title.toUpperCase()} →`, 'board-final');
     link.href = `${game.origin}/`;
     if (game.origin !== location.origin) { link.target = '_blank'; link.rel = 'noopener'; }
     boardEnds.replaceChildren(link);
-  }).catch(() => undefined);
+  }).catch(() => settlePaid(true));
   /* "post on X", a text link right of the label: a card made by the card service from the platform's own leaderboard
      (the rows are read there, not sent from here), the player's line in blue; the link is ready before the tap. */
   const boardPost = node('a', 'post on X', 'board-post');

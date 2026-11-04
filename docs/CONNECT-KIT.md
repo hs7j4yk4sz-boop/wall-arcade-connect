@@ -73,7 +73,7 @@ PEOPLE OF THE WALL: every person of the wall has a walking sprite. Use them.
 
 IDENTITY (use, remix or ignore): concrete #DEDBD3, ink #0B0B0B, chalk #F2F0EB, one blue #2E7FD6; Anton for titles.
 
-THE DEAL: Every game of the arcade is free to play. Once a week one game is the game of the week, with its final live on X: during the final a play costs 1 credit, and the prize is 0.1 ETH from NFC plus half of each play, to the top 5. The game's artist gets 25% of the final's plays, NFC 25%. Make a great game, get your week: 0.1 ETH of prizes, a live, 25% of the final, your drop.
+THE DEAL: Every game of the arcade is free to play. Once a week one game is the game of the week, with its final live on X: during the final a play costs 1 credit, and the prize is 0.1 ETH from NFC plus half of each play, to the top 5. The game's artist gets 25% of the final's plays, NFC 25%. Paid plays outside the final add to the next final's prize. Make a great game, get your week: 0.1 ETH of prizes, a live, 25% of the final, your drop.
 
 THE RULE
 - The credit line, visible in the game, linked:
