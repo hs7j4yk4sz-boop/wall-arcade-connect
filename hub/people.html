@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>THE WALL ARCADE — people of the wall</title>
+<meta name="description" content="The people of the wall, walking: every character of the Sprite Party event, on its name of the wall.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=DotGothic16&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* PEOPLE OF THE WALL, out of the player page since the hub v5 (its footer links here): the counter, ADD YOURSELF for a holder
+   signed in with Connect (hub/people-gate.ts), the sprites of the wall, the Sprite Party scene. Same paper, ink and blue. */
+:root{--paper:#FBF8EC;--ink:#14161F;--blue:#3F4BA2;--yellow:#FFF8A7;--grey:#464A5E;
+  --anton:Anton,Impact,sans-serif;--dot:'DotGothic16',monospace;--mono:'IBM Plex Mono',ui-monospace,monospace;--padx:clamp(16px,4vw,48px)}
+*{box-sizing:border-box;border-radius:0}
+[hidden]{display:none!important}
+html,body{margin:0;padding:0;background:var(--paper);color:var(--ink)}
+body{font-family:var(--mono);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:var(--blue)}a:hover{color:var(--ink)}
+p,h1,h2,h3{margin:0}
+.wrap{max-width:1280px;margin:0 auto}
+.lbl{font:500 12px/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--grey)}
+.anton{font-family:var(--anton);font-weight:400;text-transform:uppercase;letter-spacing:-.01em}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:48px;padding:12px 28px;border:2px solid var(--blue);background:var(--blue);color:var(--paper);
+  text-decoration:none;font:400 24px/1 var(--dot);cursor:pointer}
+.btn:hover{background:var(--paper);color:var(--blue)}
+.people{padding:clamp(32px,5vw,72px) var(--padx)}
+.people .two{display:grid;grid-template-columns:1fr;gap:clamp(24px,4vw,48px);align-items:start}
+.people h2{font-size:clamp(40px,6vw,72px);line-height:.9}
+.people .count{margin-top:12px}
+.people .count b{color:var(--ink);font-weight:600}
+.gate{margin-top:20px;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.gate > div{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.gate .only,.gate .hint{font-size:15px;line-height:1.5;max-width:44ch}
+.gate .me{color:var(--blue);font-size:clamp(40px,6vw,72px);line-height:.9;overflow-wrap:anywhere}
+.gate .btn{font-size:22px;padding:12px 28px}
+.gate .btn:disabled{opacity:.6;cursor:wait}
+.gate .status:empty{display:none}
+.scene{border:2px solid var(--blue);padding:8px;background:var(--paper);width:100%;max-width:869px}
+.scene iframe{display:block;width:100%;aspect-ratio:16/9;max-height:480px;border:0;background:var(--ink)}
+.sprites{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:24px;width:100%}
+.sprites:empty{display:none}
+.who{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border:2px solid var(--blue);text-align:center}
+.who .walk{width:72px;height:72px;background-repeat:no-repeat;background-size:288px 288px;background-position:0 -144px;image-rendering:pixelated;animation:walk .52s steps(4) infinite}
+@keyframes walk{from{background-position-x:0}to{background-position-x:-288px}}
+.who .nm{font:400 14px/1.1 var(--dot);color:var(--blue);overflow-wrap:anywhere}
+.who .pn{font:500 11px/1 var(--mono);letter-spacing:.14em;color:var(--grey)}
+.who .pn.guest{letter-spacing:.06em;font-style:italic}
+@media (prefers-reduced-motion:reduce){.who .walk{animation:none}}
+@media (min-width:980px){ .people .two{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)} }
+footer{padding:28px var(--padx);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font:500 12px/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--grey);max-width:1280px;margin:0 auto;border-top:2px solid var(--blue)}
+footer a{text-decoration:none}
+footer .stamp{border:2px solid var(--blue);color:var(--blue);padding:6px 10px}
+</style>
+</head>
+<body>
+<section class="people" id="people">
+  <div class="wrap two">
+    <div class="side">
+      <h2 class="anton">People of the wall</h2>
+      <p class="lbl count"><b id="peopleAll">—</b> <span id="peopleNoun">characters</span> · <b id="peopleOn">—</b> on the wall</p>
+      <div class="gate">
+        <div id="gateOut">
+          <p class="only">People of the wall only. Sign in with the wallet that holds your name.</p>
+          <button class="btn" id="signIn" type="button">SIGN IN</button>
+        </div>
+        <div id="gateIn" hidden>
+          <p class="me anton" id="myName"></p>
+          <button class="btn" id="addYourself" type="button">ADD YOURSELF <span>→</span></button>
+          <p class="hint" id="gateHint"></p>
+        </div>
+        <p class="lbl status" id="gateStatus" aria-live="polite"></p>
+      </div>
+      <div class="sprites" id="sprites"></div>
+    </div>
+    <div class="scene"><iframe src="https://www.spriteparty.com/p/sp_Fr4EW5t7XNjm0E_q/composition" title="People of the wall, walking" loading="lazy" allow="fullscreen"></iframe></div>
+  </div>
+</section>
+
+<footer>
+  <a href="./">← THE WALL ARCADE</a>
+  <span>NFC Summit 2027 · Lisbon, May 27–29</span>
+  <a href="./assets.html">The Wall Kit →</a>
+  <a class="stamp" href="https://studio.superrare.com" target="_blank" rel="noopener">Built on SuperRare Studio</a>
+</footer>
+
+
+<script>
+/* the people of the wall: the card service's people/all.json (every sprite of the Sprite Party event, newest first: one matched
+   to a name of the wall with that name and its panel, any other as a guest under its Sprite Party name); a sprite sheet is
+   4 × 4 frames of 48 px, row 2 faces us, 4 steps of 130 ms */
+function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+try {
+  fetch('https://wall-arcade-cards.netlify.app/people/all.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (all) {
+    if (!Array.isArray(all)) return;
+    var shown = all.filter(function (c) { return c && c.sprite && /^https:\/\/wall-arcade-cards\.netlify\.app\/people\/sprites\/[0-9a-f-]{36}\.png$/.test(c.sprite.url); });
+    document.getElementById('peopleAll').textContent = shown.length;
+    document.getElementById('peopleNoun').textContent = shown.length === 1 ? 'character' : 'characters';
+    document.getElementById('peopleOn').textContent = shown.filter(function (c) { return !c.guest; }).length;
+    document.getElementById('sprites').innerHTML = shown.map(function (c) {
+      return '<div class="who"><div class="walk" style="background-image:url(' + c.sprite.url + ')" role="img" aria-label="' + esc(c.name) + '"></div>' +
+        '<span class="nm">' + esc(c.name) + '</span>' + (c.guest ? '<span class="pn guest">guest</span>' : '<span class="pn">#' + esc(c.panel) + '</span>') + '</div>';
+    }).join('');
+  }).catch(function () {});
+} catch (e) {}
+/* the PEOPLE gate (people-gate.js, with the Connect SDK) */
+(function () { var s = document.createElement('script'); s.type = 'module'; s.src = 'people-gate.js'; document.body.appendChild(s); })();
+</script>
+<script src="./tag.js" data-view="people_view"></script>
+</body>
+</html>

@@ -5,6 +5,7 @@
 // the service at once, so a week with a send on its way cannot be paid twice; the service marks it paid from the chain.
 // MARK PAID records a week paid by hand, with its hashes. Week 1 was paid by hand: it never offers PAY.
 import { DISPERSE, encodeDisperse } from '../cards/src/disperse.js';
+import { LEGACY_LAST } from '../cards/src/cycle.js';
 import { ethOf, type GameShare, type PayLine, type PlanFinale } from '../cards/src/jackpot.js';
 
 type Plan = { n: number; from: string; to: string; credits: number; totalWei: string; games: GameShare[]; lines: PayLine[]; wallWei: string; sendWei: string; heldWei: string; held: string[]; finale?: PlanFinale };
@@ -61,8 +62,8 @@ export function mountJackpot({ wallet: standIn, call, el }: Mount): { load(): Pr
     if (account !== treasury) return `The connected wallet is not the treasury (${treasury}).`;
     if (chain !== MAINNET) return 'Switch the wallet to Ethereum mainnet.';
     if (balance === null || balance < BigInt(week.plan.sendWei)) return `The treasury's balance does not cover ${ethOf(week.plan.sendWei)} ETH.`;
-    if (!ADDRESS.test(wall)) return 'Type the wall\'s NFC address.';
-    if (wall.toLowerCase() === treasury) return 'The wall\'s address cannot be the treasury.';
+    if (BigInt(week.plan.wallWei) > 0n && !ADDRESS.test(wall)) return 'Type the wall\'s NFC address.';
+    if (BigInt(week.plan.wallWei) > 0n && wall.toLowerCase() === treasury) return 'The wall\'s address cannot be the treasury.';
     return null;
   }
 
@@ -112,10 +113,11 @@ export function mountJackpot({ wallet: standIn, call, el }: Mount): { load(): Pr
 
   function weekCard(week: WeekRecord): HTMLElement {
     const { plan } = week, card = el('div', { class: 'week', id: `week-${plan.n}` });
-    card.append(el('h3', {}, `Week ${plan.n}: ${plan.credits} credits, ${ethOf(plan.totalWei)} ETH${plan.finale ? ` + the finale's ${ethOf(plan.finale.wei)}` : ''}`),
+    const final = plan.n > LEGACY_LAST;                         // a final of the cycle (cards/src/cycle.ts): no game table, no wall line
+    card.append(el('h3', {}, final ? `Final ${plan.n}: ${plan.finale?.title ?? ''}, ${plan.credits} paid plays, WIN ${ethOf(plan.finale?.wei ?? '0')} ETH` : `Week ${plan.n}: ${plan.credits} credits, ${ethOf(plan.totalWei)} ETH${plan.finale ? ` + the finale's ${ethOf(plan.finale.wei)}` : ''}`),
       el('p', { class: 'meta' }, `${day(plan.from)} to ${day(plan.to)} · ${week.status === 'paid' ? `paid${week.manual ? ' by hand' : ''} ${day(week.paidAt ?? '')}` : week.status === 'sent' ? 'sent, not confirmed' : 'to pay'}`));
-    if (plan.games.length) card.append(table(plan));
-    if (plan.finale) card.append(el('p', { class: 'meta' }, `Finale: ${plan.finale.title} by ${plan.finale.artist}, ${plan.finale.winners.length} of 5 places, ${ethOf(plan.finale.wei)} ETH from NFC. ${plan.finale.winners.map((w) => `#${w.rank} ${w.name} ${w.score}`).join(' · ')}`));
+    if (plan.games.length && !final) card.append(table(plan));
+    if (plan.finale) card.append(el('p', { class: 'meta' }, `${final ? 'The final' : 'Finale'}: ${plan.finale.title} by ${plan.finale.artist}, ${plan.finale.winners.length} of 5 places, ${ethOf(plan.finale.wei)} ETH${final ? '' : ' from NFC'}. ${plan.finale.winners.map((w) => `#${w.rank} ${w.name} ${w.score}`).join(' · ')}`));
     for (const h of plan.held) card.append(el('p', { class: 'meta warn' }, h));
     if (week.note) card.append(el('p', { class: 'meta warn' }, week.note));
     const list = el('ul', { class: 'lines' });
@@ -124,7 +126,7 @@ export function mountJackpot({ wallet: standIn, call, el }: Mount): { load(): Pr
 
     if (week.hash) {
       const link = el('a', { href: `${ETHERSCAN}${week.hash}`, target: '_blank', rel: 'noopener', class: 'meta' }, week.hash);
-      card.append(el('p', { class: 'meta' }, week.status === 'paid' ? `The wall: ${ethOf(plan.wallWei)} ETH → ${week.wall}. Hash:` : 'Hash:'), link);
+      card.append(el('p', { class: 'meta' }, week.status === 'paid' && !final ? `The wall: ${ethOf(plan.wallWei)} ETH → ${week.wall}. Hash:` : 'Hash:'), link);
     }
     if (week.hashes?.length) {
       card.append(el('p', { class: 'meta' }, `Paid by hand, ${week.hashes.length} transaction${week.hashes.length > 1 ? 's' : ''}:`));
@@ -140,8 +142,8 @@ export function mountJackpot({ wallet: standIn, call, el }: Mount): { load(): Pr
     }
     if (week.status === 'due' && !BY_HAND.has(plan.n)) {
       const line = el('label', {}, `The wall: ${ethOf(plan.wallWei)} ETH to the NFC address`), wall = el('input', { autocomplete: 'off', spellcheck: 'false', placeholder: '0x…', class: 'wall-address' });
-      wall.value = remembered(); line.append(wall);
-      const total = el('p', { class: 'meta' }, `One send of ${ethOf(plan.sendWei)} ETH, ${plan.lines.length + 1} lines, through Disperse (${DISPERSE}).${BigInt(plan.heldWei) > 0n ? ` ${ethOf(plan.heldWei)} ETH stays in the treasury.` : ''}`);
+      wall.value = remembered(); line.append(wall); line.hidden = final;
+      const total = el('p', { class: 'meta' }, `One send of ${ethOf(plan.sendWei)} ETH, ${plan.lines.length + (final ? 0 : 1)} lines, through Disperse (${DISPERSE}).${BigInt(plan.heldWei) > 0n ? ` ${ethOf(plan.heldWei)} ETH stays in the treasury.` : ''}`);
       const go = el('button', { class: 'btn blue', type: 'button' }, 'Pay'), redo = el('button', { class: 'btn', type: 'button' }, 'Calculate again');
       const why = el('p', { class: 'meta why' }), acts = el('div', { class: 'acts' });
       const check = (): void => { const reason = blocked(week, wall.value.trim()); go.disabled = reason !== null || sending; why.textContent = reason ?? ''; };

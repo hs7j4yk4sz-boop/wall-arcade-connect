@@ -11,7 +11,7 @@
 <style>
 /* The games of games.json by status, for John (a wallet of ADMIN_WALLET on the card service): PUT IT ON THE HUB, HIDE, the
    order of the columns, EDIT, ATTACH again, a new capture; ADD A GAME for one sent by DM (the name on the wall, its
-   address, its app ID: the same eight checks as SUBMIT YOUR GAME); JACKPOT, each closed week and PAY. Linked from no
+   address, its app ID: the same eight checks as SUBMIT YOUR GAME); LAUNCH THE WEEK, the game of the week and its final; JACKPOT, each closed week or final and PAY. Linked from no
    page. hub/admin-page.ts and hub/admin-jackpot.ts do the rest. */
 :root{--concrete:#DEDBD3;--ink:#0B0B0B;--chalk:#F2F0EB;--label:#6B685F;--rule:#C4C0B6;--blue:#2E7FD6;--green:#1F7A3A;--red:#B3261E;
   --anton:Anton,Impact,'Arial Narrow',sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace;--inter:Inter,system-ui,sans-serif;--padx:max(16px,4%)}
@@ -78,6 +78,9 @@ h2{font-size:clamp(28px,4vw,44px);margin-top:40px;border-top:1px solid var(--ink
 .week .warn{color:var(--red)}
 .week .why{color:var(--label)}
 .week .why:empty{display:none}
+.week label{display:flex;flex-direction:column;gap:4px;font:500 11px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--label)}
+.week input,.week select{min-height:44px;padding:8px 10px;border:1px solid var(--ink);background:#fff;font:400 15px/1.2 var(--inter);border-radius:0;width:100%;max-width:520px}
+.launch .big{align-self:flex-start;font-size:22px;padding:14px 26px}
 .week .scroll{overflow-x:auto}
 .week table{border-collapse:collapse;width:100%;font:400 14px/1.4 var(--inter)}
 .week th{font:500 11px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--label);text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--ink)}
@@ -105,7 +108,7 @@ h2{font-size:clamp(28px,4vw,44px);margin-top:40px;border-top:1px solid var(--ink
   </div>
   <div class="add" id="addBox" hidden>
     <h2 class="anton">Add a game</h2>
-    <p class="hint">A game sent by DM. The same eight checks as SUBMIT YOUR GAME; all green, it is attached to the group at 1 credit per play, pending, captured, the 40% to the wallet holding that name. Its title is its page's; give it its line with EDIT before putting it on the hub.</p>
+    <p class="hint">A game sent by DM. The same eight checks as SUBMIT YOUR GAME; all green, it is attached to the group at 1 credit per play, pending, captured, its artist's 25% of a final to the wallet holding that name. Its title is its page's; give it its line with EDIT before putting it on the hub.</p>
     <form id="addForm" novalidate>
       <label>Name on the wall<input id="addName" autocomplete="off" spellcheck="false" placeholder="NISSLA or 40"><span class="err" data-for="name"></span></label>
       <label>Game address<input id="addOrigin" type="url" autocomplete="off" spellcheck="false" placeholder="https://xxxxxxxx.srstudio.dev"><span class="err" data-for="origin"></span></label>
@@ -115,10 +118,10 @@ h2{font-size:clamp(28px,4vw,44px);margin-top:40px;border-top:1px solid var(--ink
     <p class="note" id="addNote" aria-live="polite"></p>
     <ul class="checks" id="addChecks" hidden aria-live="polite"></ul>
   </div>
-  <div class="jackpot" id="finaleBox" hidden>
-    <h2 class="anton">Finale</h2>
-    <p class="note" id="finaleNote" aria-live="polite">Each Friday 16:00 to 23:00 Lisbon, one artist's game: 0.1 ETH to its top 5 (0.04 / 0.025 / 0.015 / 0.012 / 0.008), the artist out of their own prizes. It goes out with the week in PAY, on Saturday. On the hub's prize: the words after the 0.1 ETH ("10 coffees") and the bonus line under the split; the X space is linked while the finale runs, and can be set until the week closes. A finale that has started keeps its game; once closed, its top 10 downloads as CSV.</p>
-    <div id="finaleWeeks"></div>
+  <div class="jackpot" id="launchBox" hidden>
+    <h2 class="anton">Launch the week</h2>
+    <p class="note" id="launchNote" aria-live="polite">Every game is free; only the final is paid. Pick the game of the week and its final: nothing shows on the hub before LAUNCH THE WEEK. During the final a play costs 1 credit: the prize is NFC's plus half of each play, split 40 / 25 / 15 / 12 / 8 % over the top 5 (the artist out); 25% to the artist, 25% to NFC. Paid on Saturday with PAY. Once closed, the home shows the winners and "Next final: soon" until the next launch.</p>
+    <div id="launchBody"></div>
   </div>
   <div class="jackpot" id="jackpotBox" hidden>
     <h2 class="anton">Jackpot</h2>

@@ -185,8 +185,13 @@ test('with no report the week is not kept, the page says why, and the last earni
   const r = await adminJackpot(deps, { action: 'jackpot' }, 'admin');
   assert.deepEqual(((r.body as { weeks: unknown[] }).weeks)[0], { n: 1, error: 'no RARE_PROFILE_TOKEN' });
   assert.equal(deps.map.has('week-1.json'), false);
+  // a final on, and no report: the last earnings stay
+  const on = { n: 3, appId: '00000000-0000-4000-8000-000000000001', slug: 'x', title: 'X', origin: 'https://x.srstudio.dev', artist: 'A', artistWallet: null, from: new Date(AFTER - 36e5).toISOString(), to: new Date(AFTER + 36e5).toISOString(), baseWei: '100000000000000000', by: 'a', at: 'a' };
+  deps.map.set('launch-last.json', '3'); deps.map.set('launch-3.json', JSON.stringify(on));
   deps.map.set('earnings.json', '{"credits":7}');
   await assert.rejects(refreshJackpot(deps));
   assert.equal(await (await handleEarnings(deps)).text(), '{"credits":7}');
-  assert.equal((await handleEarnings(stand())).status, 503);
+  const fresh = stand();
+  fresh.map.set('launch-last.json', '3'); fresh.map.set('launch-3.json', JSON.stringify(on));
+  assert.equal((await handleEarnings(fresh)).status, 503);
 });

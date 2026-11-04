@@ -187,3 +187,4 @@ body.is-playing.has-band .stage-frame { top: env(safe-area-inset-top); }
 .end-post.is-preparing { opacity: .55; pointer-events: none; }
 .end-wall { align-self: flex-end; margin-top: -4px; font: 400 13px/1.4 var(--inter); color: var(--label); }
 body:not(.is-playing) .ub-sound { display: none; }   /* sound is a control of the run, not of the entry or end screens */
+.board-final { color: var(--blue, #2E7FD6); text-decoration: none; font-weight: 500; }

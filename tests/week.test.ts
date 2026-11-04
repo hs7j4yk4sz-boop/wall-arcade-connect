@@ -1,15 +1,9 @@
 // THIS WEEK = Friday 23:00 Lisbon -> next Friday 23:00 Lisbon, across Lisbon's DST changes; week 1 = Thursday 22 Oct
-// 2026 00:00 -> Friday 30 Oct 15:00 Lisbon, week 2 -> Friday 6 Nov 23:00. The card service's copy (cards/src/week.ts) and the hub's must agree.
+// 2026 00:00 -> Friday 30 Oct 15:00 Lisbon, week 2 -> Friday 6 Nov 23:00. The card service's copy (cards/src/week.ts) must agree (the hub v5 counts no week).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { lisbonWeek, weekEnds } from '../src/shell/week.js';
 import { lisbonWeek as cardsWeek, weekEnds as cardsEnds } from '../cards/src/week.js';
-import { readFileSync } from 'node:fs';
-
-// the hub's plain-JS copy, evaluated as written
-const hubSource = readFileSync(new URL('../hub/src.html', import.meta.url), 'utf8');
-const block = hubSource.slice(hubSource.indexOf('/* week:start'), hubSource.indexOf('/* week:end */'));
-const hubWeek = new Function(`${block}; return lisbonWeek;`)() as (now: number) => { from: string; to: string };
 
 const at = (iso: string): number => Date.parse(iso);
 const cases: [string, string, string][] = [
@@ -31,7 +25,6 @@ for (const [now, from, to] of cases) {
   test(`week of ${now}`, () => {
     assert.deepEqual(lisbonWeek(at(now)), { from, to });
     assert.deepEqual(cardsWeek(at(now)), { from, to });
-    assert.deepEqual(hubWeek(at(now)), { from, to });
   });
 }
 

@@ -21,7 +21,7 @@ import { describeSdkFailure } from './hosted-flow.js';
 import { PaidRound } from './paid-round.js';
 import { Practice } from './practice.js';
 import { copyText, diag } from './diagnostics.js';
-import { lisbonWeek, WEEK_LABEL, weekEnds } from './week.js';
+import { lisbonWeek, WEEK_LABEL } from './week.js';
 import { CARD_SERVICE, wirePostLink } from '../share/post.js';
 import { loadPeople, missingCharacter, openCapture } from './people.js';
 import { beacon, setBeaconContext } from '../share/beacon.js';
@@ -409,10 +409,16 @@ export async function startApp(adapter: GameAdapter): Promise<void> {
   const boardTitle = ui.board.querySelector('.board-title');
   if (boardTitle) boardTitle.textContent = `Top 3 · ${WEEK_LABEL}`;
   const boardEnds = ui.board.querySelector('.board-ends');
-  if (boardEnds) boardEnds.textContent = weekEnds(lisbonWeek());
-  // the jackpot, live (the card service's /pot: the treasury's balance); left out if it cannot be read
-  void fetch(`${CARD_SERVICE}/pot`).then((r) => (r.ok ? r.json() : null)).then((d: { pot?: unknown } | null) => {
-    if (boardEnds && d && typeof d.pot === 'string' && /^\d+\.\d{4}$/.test(d.pot)) boardEnds.textContent = `Jackpot ${d.pot} ETH · ${weekEnds(lisbonWeek())}`;
+  if (boardEnds) boardEnds.textContent = '';
+  // the game of the week (the card service's /finale.json, cards/src/cycle.ts): "This week's final: DIRTY SIGNALS RADIO →"
+  // before and during its final; nothing between two finals or if it cannot be read
+  void fetch(`${CARD_SERVICE}/finale.json`).then((r) => (r.ok ? r.json() : null)).then((d: { stage?: unknown; final?: { game?: { title?: unknown; origin?: unknown } } } | null) => {
+    const game = d?.final?.game;
+    if (!boardEnds || (d?.stage !== 'before' && d?.stage !== 'live') || typeof game?.title !== 'string' || typeof game.origin !== 'string' || !/^https:\/\/[a-z0-9]+\.srstudio\.dev$/.test(game.origin)) return;
+    const link = node('a', `This week's final: ${game.title.toUpperCase()} →`, 'board-final');
+    link.href = `${game.origin}/`;
+    if (game.origin !== location.origin) { link.target = '_blank'; link.rel = 'noopener'; }
+    boardEnds.replaceChildren(link);
   }).catch(() => undefined);
   /* "post on X", a text link right of the label: a card made by the card service from the platform's own leaderboard
      (the rows are read there, not sent from here), the player's line in blue; the link is ready before the tap. */

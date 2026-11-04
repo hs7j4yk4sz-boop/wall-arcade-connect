@@ -261,7 +261,19 @@ matches none stays out of people.json. The card service mirrors each sheet and m
 The hub's `assets.html`, THE WALL KIT, gathers what an artist can use: people.json, the sprites, the names, the palette,
 the fonts, the dragon, and a 20-line example that walks a sprite on a canvas (`hub/kit/walk-a-sprite.html`).
 
-## The jackpot and the split
+## The cycle (hub v5, after week 2)
+
+Every game of the arcade is free; only the FINAL is paid. John starts each week by hand in the admin page, LAUNCH THE WEEK:
+the game, the day and hour of its final (Lisbon time), its length (7 h by default), NFC's prize (0.1 ETH by default), a bonus
+line and the X space. Nothing shows on the hub before the click. During the final a play of that game costs 1 credit; only
+those plays count, and the board of the window gives the top 5. The prize shown live is NFC's plus 50% of each paid play
+("WIN 0.1023 ETH"), split 40 / 25 / 15 / 12 / 8 % over the top 5, the artist out; 25% to the game's artist, 25% to NFC (it
+stays in the treasury). The closed final is kept as `week-<n>.json` (n from 3), so PAY and MARK PAID work as for weeks 1 and
+2, with no wall line. The home: BEFORE (the countdown), LIVE (the top 3, PLAY · 1 CREDIT), then the last final's winners and
+"Next final: soon" until the next launch. `cards/src/cycle.ts`, `cards/src/jackpot-service.ts`, `hub/admin-launch.ts`.
+`/pot` answers no amount, so the "Jackpot … ETH" line leaves every game built from the kit; ours show "This week's final: … →".
+
+## The jackpot and the split (weeks 1 and 2)
 
 Every paid play goes straight into the jackpot. Every Friday at 23:00 Lisbon the week closes, and on Saturday it's split: half to the best score on each game, 40% to the artists who made the games (their payout wallets: [The artists' games](#the-artists-games)), 10% to the wall. It is stated once in each place a player or an artist reads it: the games' (i) and the kit. It replaces the original 50/35/15 split.
 

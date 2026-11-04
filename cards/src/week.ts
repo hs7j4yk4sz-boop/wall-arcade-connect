@@ -17,7 +17,7 @@ function lisbonParts(instant: number): { y: number; m: number; d: number; hh: nu
 }
 
 /** The UTC instant of a Lisbon wall-clock time (two passes settle the offset across a DST change). */
-function lisbonToUtc(y: number, m: number, d: number, hh: number): number {
+export function lisbonToUtc(y: number, m: number, d: number, hh: number): number {
   const wall = Date.UTC(y, m - 1, d, hh);
   let guess = wall;
   for (let pass = 0; pass < 2; pass++) {

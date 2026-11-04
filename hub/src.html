@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>THE WALL ARCADE</title>
-<meta name="description" content="Play arcade games built on the names of a real wall in Lisbon. Every game has its own pot, and the game of the week has its Final, live on X.">
+<meta name="description" content="Free arcade games built on the names of a real wall in Lisbon. Every week, one game has its final, live on X.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=DotGothic16&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* THE WALL ARCADE, player page, v4: the game of the week first, then the free plays, every game with its pot, the artists, the
-   people. Paper #FBF8EC, ink #14161F, blue #3F4BA2, highlight yellow #FFF8A7; Anton for titles, DotGothic16 for subtitles and
-   buttons, IBM Plex Mono for text; 2 px borders, no rounding. Mobile first: on a phone the game's name, its prize and PLAY come
-   in the first screen. */
-:root{--paper:#FBF8EC;--ink:#14161F;--blue:#3F4BA2;--yellow:#FFF8A7;--grey:#464A5E;
+/* THE WALL ARCADE, player page, v5: every game is free, only the final is paid. The game of the week and its final first
+   (before, live), or the last final's winners (after, until the next launch); then MORE GAMES. Paper #FBF8EC, ink #14161F,
+   blue #3F4BA2, highlight yellow #FFF8A7; Anton for titles, DotGothic16 for subtitles and buttons, IBM Plex Mono for text;
+   2 px borders, no rounding. Mobile first. */
+:root{--paper:#FBF8EC;--ink:#14161F;--blue:#3F4BA2;--yellow:#FFF8A7;--grey:#464A5E;--red:#D7263D;
   --anton:Anton,Impact,sans-serif;--dot:'DotGothic16',monospace;--mono:'IBM Plex Mono',ui-monospace,monospace;--padx:clamp(16px,4vw,48px)}
 *{box-sizing:border-box;border-radius:0}
 [hidden]{display:none!important}
@@ -23,173 +23,100 @@ a{color:var(--blue)}a:hover{color:var(--ink)}
 ::selection{background:var(--yellow);color:var(--ink)}
 p,h1,h2,h3{margin:0}
 @keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}
-.wrap{max-width:1280px;margin:0 auto}
+.wrap{max-width:1180px;margin:0 auto}
 .lbl{font:500 12px/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--grey)}
 .anton{font-family:var(--anton);font-weight:400;text-transform:uppercase;letter-spacing:-.01em}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:48px;padding:12px 28px;border:2px solid var(--blue);background:var(--blue);color:var(--paper);
   text-decoration:none;font:400 24px/1 var(--dot);cursor:pointer}
 .btn:hover{background:var(--paper);color:var(--blue)}
-.btn.dashed{background:transparent;color:var(--blue);border-style:dashed}
-.btn.dashed:hover{background:var(--blue);color:var(--paper)}
-section{padding:clamp(48px,7vw,104px) var(--padx)}
-.sec-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px 16px;flex-wrap:wrap;margin-bottom:14px}
-.sec-h h2{font-size:clamp(40px,6vw,84px);line-height:.9}
+.btn:disabled{opacity:.6;cursor:wait}
 
-/* the nav */
 nav{position:sticky;top:0;z-index:20;background:#FBF8ECf2;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-bottom:2px solid var(--blue);
-  padding:0 var(--padx);height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  padding:0 var(--padx);height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
 .brand i{width:14px;height:14px;background:var(--blue);display:block}
 .brand span{font:600 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase}
-.links{display:flex;gap:clamp(12px,3vw,32px)}
-.links a{font:500 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--grey);text-decoration:none}
-.links a:hover{color:var(--blue)}
-.navr{display:flex;align-items:center;gap:10px}
-.navr .btn{font-size:18px;padding:8px 20px;min-height:40px}
 .info{width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--blue);background:var(--paper);color:var(--blue);font:400 20px/1 var(--dot);cursor:pointer;padding:0}
 .info:hover{background:var(--blue);color:var(--paper)}
 
-/* 1. THE GAME OF THE WEEK, from the card service's /finale.json (cards/src/jackpot-service.ts): its name, artist and panel,
-   its clip, its line, THIS GAME'S PRIZE, and the FINAL block (before, live, after); with no finale this week, the hottest game */
-.week{padding:clamp(14px,3vw,40px) var(--padx) clamp(24px,4vw,56px);border-bottom:2px solid var(--blue)}
-.week .wrap{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"lbl" "name" "by" "clip" "line" "prize" "final";gap:8px 48px}
+/* 1. THE GAME OF THE WEEK and its final, from the card service's /finale.json (cards/src/jackpot-service.ts) */
+.week{padding:clamp(14px,3vw,40px) var(--padx) clamp(24px,4vw,48px);border-bottom:2px solid var(--blue)}
+.week .wrap{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"lbl" "name" "by" "clip" "win" "when" "top" "play" "foot";gap:8px 48px}
 .week .wlbl{grid-area:lbl;color:var(--blue);display:flex;align-items:center;gap:8px}
-.week .wlbl i{width:10px;height:10px;background:currentColor;display:inline-block}
-.week h1{grid-area:name;color:var(--blue);font-size:clamp(44px,11.6vw,112px);line-height:.88;overflow-wrap:anywhere;min-height:.88em}
-.week .by{grid-area:by;font:400 clamp(17px,2vw,24px)/1.2 var(--dot)}
+.week .wlbl i{width:10px;height:10px;border-radius:50%;background:var(--red);display:none;animation:blink 1.2s steps(1) infinite}
+.week.live .wlbl{color:var(--red)}
+.week.live .wlbl i{display:inline-block}
+.week h1{grid-area:name;color:var(--blue);font-size:clamp(46px,12.6vw,112px);line-height:.88;overflow-wrap:anywhere}
+.week .by{grid-area:by;font:400 clamp(17px,2vw,22px)/1.2 var(--dot)}
 .week .clip{grid-area:clip;margin-top:4px;border:2px solid var(--blue);padding:6px;background:var(--paper);align-self:start}
 .week .clip > *{display:block;width:100%;aspect-ratio:2/1;object-fit:cover;object-position:center 22%;background:var(--ink);pointer-events:none}
-.week .line{grid-area:line;font-size:14px;line-height:1.45;max-width:52ch}
-.prize{grid-area:prize;margin-top:6px;background:var(--yellow);border:2px solid var(--ink);padding:12px 14px;display:flex;flex-direction:column;gap:5px;align-self:start}
-.prize .lbl{color:var(--ink)}
-.prize .big{font:400 clamp(30px,8.4vw,60px)/1 var(--anton);text-transform:uppercase}
-.prize .split{font:600 13px/1.4 var(--mono);font-variant-numeric:tabular-nums}
-.prize .bonus{font:700 14px/1.4 var(--mono)}
-.prize .small{font-size:11.5px;line-height:1.4;color:var(--grey)}
-.final{grid-area:final;margin-top:6px;border:2px solid var(--blue);padding:12px 14px;display:flex;flex-direction:column;gap:8px;align-self:start;min-width:0}
-.final .flbl{color:var(--blue);display:flex;align-items:center;gap:8px}
-.final .flbl i{width:10px;height:10px;background:currentColor;display:none;animation:blink 1.2s steps(1) infinite}
-.final .when{font:400 14px/1.3 var(--dot);text-transform:uppercase}
-.final .now{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px}
-.final .t{font:400 clamp(22px,6vw,34px)/1 var(--dot);letter-spacing:.03em;font-variant-numeric:tabular-nums}
-.final .beat{font-size:13px;line-height:1.4}
-.final .beat b{font:600 16px/1 var(--mono);font-variant-numeric:tabular-nums}
-.final .play{display:flex;width:100%;font-size:clamp(19px,5.4vw,28px);padding:14px 16px;min-height:58px;text-align:center;line-height:1.1}
-.final .sub{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;font-size:13px}
-.final .next{font-size:13px;line-height:1.45}
-.final.on{background:var(--blue);color:var(--paper);border-color:var(--blue)}
-.final.on .flbl{color:var(--yellow)}
-.final.on .flbl i{display:inline-block}
-.final.on a:not(.btn){color:var(--yellow)}
-.final.on .play{background:var(--yellow);border-color:var(--yellow);color:var(--ink)}
-.final.on .play:hover{background:var(--paper);border-color:var(--paper)}
-.ftop{border:2px solid currentColor;min-width:0}
-.ftop .fh{padding:8px 12px;border-bottom:2px solid currentColor;display:flex;justify-content:space-between;gap:12px;font:400 17px/1 var(--dot)}
-.ftop .fh span:last-child{font:500 11px/1.6 var(--mono);letter-spacing:.14em;text-transform:uppercase}
-.ftop .r{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid currentColor}
-.ftop .r:last-child{border-bottom:0}
-.ftop .k{font:400 17px/1 var(--dot)}
-.ftop .p{font:400 16px/1.15 var(--dot);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ftop .s{font:600 14px/1 var(--mono);font-variant-numeric:tabular-nums}
-.ftop .e{font:500 12px/1 var(--mono);white-space:nowrap}
-.ftop .empty{padding:10px 12px;font-size:13px}
-.week.hot .final{grid-area:prize}
+.week .win{grid-area:win;margin-top:6px}
+.week .win .amount{display:inline-block;background:var(--yellow);border:2px solid var(--ink);padding:6px 12px 4px;font:400 clamp(34px,10vw,64px)/1 var(--anton);text-transform:uppercase;font-variant-numeric:tabular-nums}
+.week .win .bonus{margin-top:6px;font-size:13px;line-height:1.4}
+.week .when{grid-area:when;font:400 clamp(16px,4.4vw,22px)/1.3 var(--dot)}
+.week .when b{font-weight:400;font-variant-numeric:tabular-nums;color:var(--blue)}
+.week .when small{display:block;font:400 13px/1.4 var(--mono);color:var(--grey)}
+.week .top{grid-area:top;border:2px solid var(--blue);min-width:0}
+.week .top .r{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--blue)}
+.week .top .r:last-child{border-bottom:0}
+.week .top .k{font:400 18px/1 var(--dot);color:var(--blue)}
+.week .top .p{font:400 17px/1.15 var(--dot);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.week .top .s{font:600 15px/1 var(--mono);font-variant-numeric:tabular-nums}
+.week .top .empty{padding:10px 12px;font-size:13px}
+.week .play{grid-area:play;display:flex;width:100%;margin-top:4px;font-size:clamp(22px,6vw,30px);min-height:60px}
+.week.live .play{background:var(--red);border-color:var(--red)}
+.week.live .play:hover{background:var(--paper);color:var(--red)}
+.week .foot{grid-area:foot;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;font-size:13px;color:var(--grey)}
 @media (min-width:900px){
-  .week .wrap{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);grid-template-rows:auto auto auto 1fr auto;grid-template-areas:"lbl clip" "name clip" "by clip" "line clip" "prize final"}
-  .week.hot .wrap{grid-template-areas:"lbl clip" "name clip" "by clip" "line clip" "prize prize"}
+  .week .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto auto auto auto 1fr;grid-template-areas:"lbl clip" "name clip" "by clip" "win clip" "when top" "play top" "foot top"}
   .week .clip{margin-top:0}
   .week .clip > *{aspect-ratio:16/9}
 }
 
-/* 2. the free plays: 3 for the people of the wall every Friday, 5 once for a new wallet */
-.free{padding:16px var(--padx);border-bottom:2px solid var(--blue)}
-.free .wrap{border:2px dashed var(--blue);padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px 24px;flex-wrap:wrap}
-.free .what{display:flex;flex-direction:column;gap:4px}
-.free .what .lbl{color:var(--blue)}
-.free .what p:last-child{font-size:14px;line-height:1.5}
-.free .btn{font-size:20px;white-space:nowrap}
-.free .btn:disabled{opacity:.6;cursor:wait}
-.free .said{flex-basis:100%;font:500 12px/1.5 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--blue)}
-.free .said:empty{display:none}
+/* after a final, until the next launch: its winners, "Next final: soon" */
+.last{padding:clamp(18px,3vw,40px) var(--padx);border-bottom:2px solid var(--blue)}
+.last .wrap{display:flex;flex-direction:column;gap:10px;max-width:720px}
+.last h2{color:var(--blue);font-size:clamp(34px,9vw,64px);line-height:.92}
+.last .by{font:400 17px/1.2 var(--dot)}
+.last .top{border:2px solid var(--blue)}
+.last .r{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--blue)}
+.last .r:last-child{border-bottom:0}
+.last .k{font:400 18px/1 var(--dot);color:var(--blue)}
+.last .p{font:400 17px/1.15 var(--dot);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.last .s{font:600 14px/1 var(--mono);font-variant-numeric:tabular-nums}
+.last .e{font:600 14px/1 var(--mono);white-space:nowrap;background:var(--yellow);padding:3px 6px}
+.last .paid{font:500 12px/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--grey)}
+.last .next{margin-top:6px;font:400 clamp(26px,7vw,40px)/1.1 var(--dot);color:var(--blue)}
 
-/* 3. ALL GAMES: one line each, the biggest pot of the week first */
-.games{padding-top:clamp(32px,5vw,72px);padding-bottom:clamp(32px,5vw,72px)}
-.games .intro{font-size:15px;line-height:1.5;max-width:60ch;margin-bottom:18px}
-.list{list-style:none;margin:0;padding:0;border-top:2px solid var(--blue)}
-.g{position:relative;display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 0;border-bottom:2px solid var(--blue)}
-.g .th{display:block;width:76px;aspect-ratio:4/3;object-fit:cover;object-position:center 22%;border:2px solid var(--blue);background:var(--ink)}
-.g h3{font:400 clamp(18px,2.2vw,24px)/1.1 var(--dot);color:var(--blue);overflow-wrap:anywhere}
-.g .by{margin-top:2px;font-size:11px}
-.g .pot{margin-top:4px;font-size:13px;line-height:1.35;font-variant-numeric:tabular-nums}
-.g .pot b,.g .lead b{font-weight:600}
-.g .lead{font-size:12px;line-height:1.35;color:var(--grey);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.g .btn{font-size:18px;padding:8px 16px;min-height:44px}
-.g .new{position:absolute;top:6px;left:-4px;background:var(--yellow);color:var(--ink);border:2px solid var(--ink);padding:2px 6px;font:400 12px/1 var(--dot)}
-.games .more{margin-top:16px;font-size:14px}
-@media (min-width:720px){ .g{grid-template-columns:120px minmax(0,1fr) auto;gap:20px} .g .th{width:120px} .g .btn{font-size:22px;padding:10px 26px} }
+/* 2. MORE GAMES: two columns, a moment of play and the name; each opens free */
+.more{padding:clamp(24px,4vw,56px) var(--padx)}
+.more h2{font-size:clamp(34px,8vw,64px);line-height:.9;margin-bottom:14px}
+.grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid a{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:var(--ink)}
+.grid .th{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;object-position:center 30%;border:2px solid var(--blue);background:var(--ink)}
+.grid h3{font:400 clamp(15px,4vw,20px)/1.15 var(--dot);color:var(--blue);overflow-wrap:anywhere}
+.grid a:hover h3{color:var(--ink)}
+@media (min-width:720px){ .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px} }
+@media (min-width:1100px){ .grid{grid-template-columns:repeat(4,minmax(0,1fr))} }
 
-/* 4. the artists' call, on the live wall */
-.wall{border-top:2px solid var(--blue)}
-.wall .two{display:flex;flex-direction:column-reverse;gap:clamp(28px,5vw,64px)}
-.frame{position:relative;border:2px solid var(--blue);padding:10px;background:var(--paper)}
-.wall .frame{width:min(320px,100%)}
-.wall .text{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
-.wall h2{font-size:clamp(40px,6vw,84px);line-height:.9;margin-bottom:6px}
-.wall .text p{font-size:15px;line-height:1.5;max-width:44ch}
-.wall .text b{font-weight:600}
-.wall .text .btn{margin-top:12px}
-.wall .text .own{margin-top:8px;font-size:13px;color:var(--grey)}
-#wallgrid{display:grid;grid-template-columns:repeat(25,1fr);gap:3px}
-#wallgrid div{aspect-ratio:1;border:1px dashed var(--blue);opacity:.55}
-#wallgrid div.m{background:var(--blue);border-style:solid;opacity:1}
-.wall .dragon{position:absolute;right:-18px;bottom:-2px;width:96px;pointer-events:none}
-@media (min-width:720px){ .wall .two{flex-direction:row;align-items:center} }
+footer{padding:24px var(--padx) 32px;border-top:2px solid var(--blue)}
+footer .wrap{display:flex;flex-direction:column;gap:12px}
+footer .go{font:400 clamp(19px,5vw,24px)/1.2 var(--dot);text-decoration:none}
+footer .small{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;font:500 12px/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--grey);margin-top:8px}
+footer .stamp{border:2px solid var(--blue);color:var(--blue);padding:6px 10px;text-decoration:none}
 
-/* 5. people of the wall: small, at the bottom; the scene at most 480 px high, beside the words on a wide screen */
-.people{border-top:2px solid var(--blue);padding-top:clamp(40px,5vw,72px);padding-bottom:clamp(40px,5vw,72px)}
-.people .two{display:grid;grid-template-columns:1fr;gap:clamp(24px,4vw,48px);align-items:start}
-.people h2{font-size:clamp(32px,4.5vw,56px);line-height:.9}
-.people .count{margin-top:12px}
-.people .count b{color:var(--ink);font-weight:600}
-.gate{margin-top:20px;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
-.gate > div{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
-.gate .only,.gate .hint{font-size:15px;line-height:1.5;max-width:44ch}
-.gate .me{color:var(--blue);font-size:clamp(40px,6vw,72px);line-height:.9;overflow-wrap:anywhere}
-.gate .btn{font-size:22px;padding:12px 28px}
-.gate .btn:disabled{opacity:.6;cursor:wait}
-.gate .status:empty{display:none}
-.scene{border:2px solid var(--blue);padding:8px;background:var(--paper);width:100%;max-width:869px}
-.scene iframe{display:block;width:100%;aspect-ratio:16/9;max-height:480px;border:0;background:var(--ink)}
-.sprites{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:24px;width:100%}
-.sprites:empty{display:none}
-.who{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border:2px solid var(--blue);text-align:center}
-.who .walk{width:72px;height:72px;background-repeat:no-repeat;background-size:288px 288px;background-position:0 -144px;image-rendering:pixelated;animation:walk .52s steps(4) infinite}
-@keyframes walk{from{background-position-x:0}to{background-position-x:-288px}}
-.who .nm{font:400 14px/1.1 var(--dot);color:var(--blue);overflow-wrap:anywhere}
-.who .pn{font:500 11px/1 var(--mono);letter-spacing:.14em;color:var(--grey)}
-.who .pn.guest{letter-spacing:.06em;font-style:italic}
-@media (prefers-reduced-motion:reduce){.who .walk{animation:none}}
-@media (min-width:980px){ .people .two{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)} }
-footer{padding:28px var(--padx);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font:500 12px/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--grey);max-width:1280px;margin:0 auto}
-footer a{text-decoration:none}
-footer .stamp{border:2px solid var(--blue);color:var(--blue);padding:6px 10px}
-
-/* the (i): THE WALL ARCADE, its teaser, how it works */
-dialog{width:min(560px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:0;border:2px solid var(--blue);background:var(--paper);color:var(--ink)}
+/* the (i): how it works, in four lines; a new wallet's 5 free entries */
+dialog{width:min(520px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:0;border:2px solid var(--blue);background:var(--paper);color:var(--ink)}
 dialog::backdrop{background:rgba(20,22,31,.6)}
-.dlg-h{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;background:var(--blue);color:var(--paper);padding:10px 8px 10px 18px}
+.dlg-h{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;background:var(--blue);color:var(--paper);padding:10px 8px 10px 18px}
 .dlg-h h2{font:400 22px/1 var(--dot)}
 .dlg-h button{width:44px;height:44px;background:none;border:0;color:var(--paper);font:400 24px/1 var(--mono);cursor:pointer}
 .dlg-b{padding:18px;display:flex;flex-direction:column;gap:12px;font-size:15px;line-height:1.55}
-.dlg-b .kicker{font:400 18px/1.2 var(--dot);color:var(--blue)}
-.dlg-b .title{color:var(--blue);font-size:clamp(48px,12vw,72px);line-height:.88}
-.dlg-b h3{margin-top:8px;font:400 22px/1 var(--dot);color:var(--blue)}
+.dlg-b ol{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:10px}
 .dlg-b b{font-weight:600}
-.dlg-b .frame video{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:var(--ink)}
-.sound{position:absolute;right:20px;bottom:20px;min-height:40px;padding:8px 14px;border:2px solid var(--paper);background:var(--blue);color:var(--paper);font:400 16px/1 var(--dot);cursor:pointer}
-.sound:hover{background:var(--paper);color:var(--blue);border-color:var(--blue)}
-
-@media (max-width:719px){ .links{display:none} }
+.dlg-b .btn{font-size:20px;align-self:flex-start}
+.dlg-b .said{font:500 12px/1.5 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--blue)}
+.dlg-b .said:empty{display:none}
 </style>
 </head>
 <body>
@@ -197,129 +124,70 @@ dialog::backdrop{background:rgba(20,22,31,.6)}
 <dialog id="how" aria-labelledby="howTitle">
   <div class="dlg-h"><h2 id="howTitle">How it works</h2><button type="button" id="howClose" aria-label="Close">×</button></div>
   <div class="dlg-b">
-    <p class="kicker">on the wall presents</p>
-    <p class="anton title">The Wall Arcade</p>
-    <p>Play arcade games built on the names of a real wall in Lisbon: <b class="painted">—</b> names painted by hand.</p>
-    <div class="frame">
-      <video id="teaser" src="teaser-1x1.mp4" poster="teaser-poster.png" muted loop playsinline preload="none" aria-label="THE WALL ARCADE teaser"></video>
-      <button class="sound" id="sound" type="button" aria-pressed="false">SOUND OFF</button>
-    </div>
-    <p>Every play is 1 credit. Every game has its own pot: each play adds 0.00005 ETH to it, and the best score of the week takes it, every Friday at 23:00 Lisbon. 40% of every play goes to the game's artist, 10% to the wall.</p>
-    <p id="howFinale" hidden>Every Friday from 16:00 to 23:00 Lisbon, the game of the week has its Final, live on X: 0.1 ETH from NFC to the top 5 of those seven hours.</p>
-    <p>50 plays for 0.005 ETH. New wallets get 5 free plays, the people of the wall 3 every Friday. Practice is free.</p>
+    <ol>
+      <li>Every game is free. Only the final counts: once a week, the game of the week, live on X, 1 credit a play.</li>
+      <li>The prize: 0.1 ETH from NFC plus half of every play of the final, to the top 5 (40 / 25 / 15 / 12 / 8 %).</li>
+      <li>Free entries: the people of the wall get 3 every week, a new wallet gets 5.</li>
+      <li>The artist of the week gets 25% of the final's plays. Everything is paid on Saturday.</li>
+    </ol>
+    <button class="btn" id="welcomeClaim" type="button">GET MY 5 FREE ENTRIES</button>
+    <p class="said" id="welcomeSaid" aria-live="polite"></p>
   </div>
 </dialog>
 
 <nav>
   <a class="brand" href="#top"><i></i><span>The Wall Arcade</span></a>
-  <div class="links"><a href="#games">Games</a><a href="./earnings.html">Earnings</a><a href="#artists">Artists</a><a href="#people">People</a></div>
-  <div class="navr">
-    <a class="btn" href="#top">PLAY</a>
-    <button class="info" id="infoBtn" type="button" aria-label="How it works" aria-haspopup="dialog">i</button>
-  </div>
+  <button class="info" id="infoBtn" type="button" aria-label="How it works" aria-haspopup="dialog">i</button>
 </nav>
 
-<!-- 1. the game of the week: drawn from the card service's /finale.json and games.json, before, during and after its Final;
-     with no Final this week, the game with the biggest pot -->
-<section class="week" id="top" aria-labelledby="wGame">
+<!-- 1. the game of the week and its final (before, live) -->
+<section class="week" id="top" aria-labelledby="wGame" hidden>
   <div class="wrap">
-    <p class="lbl wlbl"><i></i><span id="wLabel">Game of the week</span></p>
+    <p class="lbl wlbl"><i></i><span id="wLabel"></span></p>
     <h1 class="anton" id="wGame"></h1>
     <p class="by" id="wBy"></p>
-    <div class="clip" id="wClip"><div role="img" aria-label=""></div></div>
-    <p class="line" id="wLine"></p>
-    <div class="prize" id="wPrize" hidden>
-      <p class="lbl">This game's prize</p>
-      <p class="big" id="pBig">0.1 ETH</p>
-      <p class="split" id="pSplit"></p>
-      <p class="bonus" id="pBonus" hidden></p>
-      <p class="small">Paid by NFC. Best score during the final wins.</p>
-    </div>
-    <div class="final" id="final" hidden>
-      <p class="lbl flbl"><i></i><span id="fLabel"></span></p>
-      <p class="when" id="fWhen"></p>
-      <div class="now"><p class="t" id="fCount"></p><p class="beat" id="fBeat"></p></div>
-      <a class="btn play" id="fPlay" target="_blank" rel="noopener"></a>
-      <div class="sub"><a id="fPractice" target="_blank" rel="noopener">Practice for free first</a><a id="fSpace" target="_blank" rel="noopener" hidden>Listen live on X →</a></div>
-      <div class="ftop" id="fTop" hidden></div>
-      <p class="next" id="fNext" hidden></p>
-    </div>
+    <div class="clip" id="wClip"></div>
+    <div class="win"><p class="amount" id="wWin">WIN 0.1 ETH</p><p class="bonus" id="wBonus" hidden></p></div>
+    <p class="when" id="wWhen"></p>
+    <div class="top" id="wTop" hidden></div>
+    <a class="btn play" id="wPlay" target="_blank" rel="noopener">PLAY</a>
+    <div class="foot"><span id="wFree">Free to play. Only the final counts.</span><a id="wSpace" target="_blank" rel="noopener" hidden>Listen to the live →</a></div>
   </div>
 </section>
 
-<!-- 2. the free plays (GET MY FREE PLAYS: hub/people-gate.ts) -->
-<section class="free" id="welcome">
+<!-- 1'. after a final, until the next launch: its winners -->
+<section class="last" id="last" hidden>
   <div class="wrap">
-    <div class="what"><p class="lbl">Free plays</p><p><b>People of the wall:</b> 3 every Friday, in the wallet that holds your name. <b>New wallet:</b> 5, once.</p></div>
-    <button class="btn" id="welcomeClaim" type="button">GET MY FREE PLAYS</button>
-    <p class="said" id="welcomeSaid" aria-live="polite"></p>
+    <p class="lbl" id="lLabel">The last final</p>
+    <h2 class="anton" id="lGame"></h2>
+    <p class="by" id="lBy"></p>
+    <div class="top" id="lTop"></div>
+    <p class="paid" id="lPaid"></p>
+    <p class="next">Next final: soon</p>
   </div>
 </section>
 
-<!-- 3. every game with its pot of the week, the biggest first; the game of the week is above -->
-<section class="games" id="games">
+<!-- 2. every other game, free -->
+<section class="more" id="games">
   <div class="wrap">
-    <div class="sec-h"><h2 class="anton">All games</h2><p class="lbl"><span id="weekNo">Week 1</span> · the pots close in <span id="countdown">—</span></p></div>
-    <p class="intro">Every game has its own pot. Each play adds 0.00005 ETH to it, and the best score of the week takes it, every Friday at 11pm Lisbon.</p>
-    <ol class="list" id="gameList"><!--GAMES:START--><!--GAMES:END--></ol>
-    <p class="more"><a href="./earnings.html">See who earns what this week →</a></p>
-  </div>
-</section>
-
-<!-- 4. the artists' call (the nav's Artists), on the live wall; getting on the wall is the small link under it -->
-<section class="wall" id="artists">
-  <div class="wrap two">
-    <div class="frame">
-      <div id="wallgrid" aria-hidden="true"></div>
-      <img class="dragon" src="dragon.png" alt="">
-    </div>
-    <div class="text">
-      <h2 class="anton">Your game could be next week's</h2>
-      <p>One file, your AI, one evening. 40% of every play is yours, and the game of the week gets 0.1 ETH of prizes.</p>
-      <p><b class="painted">—</b> names painted by hand in Lisbon. Turn them into a game, publish it on SuperRare Studio.</p>
-      <a class="btn" href="./builders.html">CREATE MY OWN GAME <span>→</span></a>
-      <p class="own">Own a name: your ticket to NFC Summit 2027, and 3 free plays every week. <a href="https://onthewall.nfcsummit.com" target="_blank" rel="noopener">Get on the wall →</a></p>
-    </div>
-  </div>
-</section>
-
-<!-- 5. people of the wall: the counter (every character of the event · those on the wall), ADD YOURSELF for a holder signed in with Connect (hub/people-gate.ts asks
-     the card service for a freshly signed capture link at the click; no link is ever in this page) or the SIGN IN line, the sprites of the wall, the Sprite Party scene -->
-<section class="people" id="people">
-  <div class="wrap two">
-    <div class="side">
-      <h2 class="anton">People of the wall</h2>
-      <p class="lbl count"><b id="peopleAll">—</b> <span id="peopleNoun">characters</span> · <b id="peopleOn">—</b> on the wall</p>
-      <div class="gate">
-        <div id="gateOut">
-          <p class="only">People of the wall only. Sign in with the wallet that holds your name.</p>
-          <button class="btn" id="signIn" type="button">SIGN IN</button>
-        </div>
-        <div id="gateIn" hidden>
-          <p class="me anton" id="myName"></p>
-          <button class="btn" id="addYourself" type="button">ADD YOURSELF <span>→</span></button>
-          <p class="hint" id="gateHint"></p>
-        </div>
-        <p class="lbl status" id="gateStatus" aria-live="polite"></p>
-      </div>
-      <div class="sprites" id="sprites"></div>
-    </div>
-    <div class="scene"><iframe src="https://www.spriteparty.com/p/sp_Fr4EW5t7XNjm0E_q/composition" title="People of the wall, walking" loading="lazy" allow="fullscreen"></iframe></div>
+    <h2 class="anton" id="moreTitle">More games</h2>
+    <ul class="grid" id="gameList"><!--GAMES:START--><!--GAMES:END--></ul>
   </div>
 </section>
 
 <footer>
-  <span>NFC Summit 2027 · Lisbon, May 27–29</span>
-  <a href="./assets.html">The Wall Kit →</a>
-  <a class="stamp" href="https://studio.superrare.com" target="_blank" rel="noopener">Built on SuperRare Studio</a>
+  <div class="wrap">
+    <a class="go" href="./builders.html">Make the next game of the week →</a>
+    <a class="go" href="./people.html">People of the wall →</a>
+    <p class="small"><span>NFC Summit 2027 · Lisbon, May 27–29</span><a class="stamp" href="https://studio.superrare.com" target="_blank" rel="noopener">Built on SuperRare Studio</a></p>
+  </div>
 </footer>
 
 <script>
-/* games:start  THE GAMES, from the card service's games.json (cards/src/games.ts, the one list of the arcade's games): the
-   live ones, a line each in ALL GAMES with its pot of the week (the card service's /finale.json), the biggest first; NEW on
-   the live game published last. Each game's picture: the hub's own clip and screenshot for its slug (CLIPS, from hub/clips/ at
-   build: made by hand), else the clip of its free practice kept by the card service (npm run clip -- <slug>), else its capture.
-   scripts/build-hub.ts evaluates this block to draw the list into the page at build time, in the hub's order. */
+/* games:start  THE GAMES, from the card service's games.json (cards/src/games.ts, the one list of the arcade's games): MORE
+   GAMES, each with a moment of play and its name, opening free. The picture: a frame from the middle of the game's clip (STILLS,
+   made at build by scripts/build-hub.ts), else its clip's poster, else its capture. scripts/build-hub.ts evaluates this block
+   to draw the list into the page at build time. */
 var CARDS_SITE = 'https://wall-arcade-cards.netlify.app';
 function gEsc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function liveGames(games) {
@@ -327,224 +195,128 @@ function liveGames(games) {
     return g && g.status === 'live' && /^https:\/\/[a-z0-9]+\.srstudio\.dev$/.test(g.origin) && /^[0-9a-f-]{36}$/.test(g.appId) && /^[a-z0-9-]+$/.test(g.slug);
   }).sort(function (a, b) { return a.order - b.order; });
 }
-/** a game's moving picture (`still`: its poster alone, for the list) */
-function gameMedia(g, clips, cls, still) {
+/** a game's picture: `still` a frame of play (the list), else its clip playing (the game of the week) */
+function gameMedia(g, clips, stills, cls, still) {
   var title = gEsc(String(g.title).toUpperCase()), clip = null, poster = null;
   if (clips.indexOf(g.slug) >= 0) { clip = 'clips/' + g.slug + '.mp4'; poster = 'shots/' + g.slug + '.jpg'; }
   else if (g.clip && /^\/games\/[a-z0-9-]{1,64}\.mp4$/.test(g.clip)) { clip = CARDS_SITE + g.clip; poster = CARDS_SITE + g.clip.replace(/\.mp4$/, '.jpg'); }
   else if (g.shot && /^\/games\/[0-9a-f-]{36}\.png$/.test(g.shot)) poster = CARDS_SITE + g.shot;
+  if (still && stills.indexOf(g.slug) >= 0) poster = 'stills/' + g.slug + '.jpg';
   if (clip && !still) return '<video class="' + cls + '" src="' + clip + '" poster="' + poster + '" autoplay muted loop playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-label="' + title + ', in play"></video>';
   if (poster) return '<img class="' + cls + '" src="' + poster + '" alt="' + title + ', in play" loading="lazy">';
   return '<div class="' + cls + '" role="img" aria-label="' + title + '"></div>';
 }
-function scoreText(n) { return Number(n).toLocaleString('en-US'); }
-/** ALL GAMES: `pots` from /finale.json (null: not read yet, the hub's order), `skip` the game of the week's slug */
-function gameList(games, clips, pots, skip) {
-  var live = liveGames(games), by = {};
-  (Array.isArray(pots) ? pots : []).forEach(function (p, i) { if (p && typeof p.slug === 'string') by[p.slug] = { p: p, i: i }; });
-  var dated = live.filter(function (g) { return g.publishedAt; }).sort(function (a, b) { return Date.parse(b.publishedAt) - Date.parse(a.publishedAt); });
-  var fresh = dated.length ? dated[0].appId : null;
-  return live.filter(function (g) { return g.slug !== skip; }).sort(function (a, b) {
-    var x = by[a.slug] ? by[a.slug].i : 1e6, y = by[b.slug] ? by[b.slug].i : 1e6;
-    return x - y || a.order - b.order;
-  }).map(function (g) {
-    var title = gEsc(String(g.title).toUpperCase()), p = by[g.slug] && by[g.slug].p;
-    var pot = 'Pot <b>' + (p ? gEsc(p.potEth) : '—') + ' ETH</b>', lead = p ? (p.leader ? 'Leader <b>' + gEsc(scoreText(p.leader.score)) + '</b> · ' + gEsc(p.leader.name) : 'No score yet. Be the first.') : '';
-    return '<li class="g" data-game="' + g.slug + '">' + gameMedia(g, clips, 'th', true) + (g.appId === fresh ? '<span class="new">NEW</span>' : '') +
-      '<div><h3>' + title + '</h3><p class="lbl by">By ' + gEsc(g.artist && g.artist.name) + '</p><p class="pot">' + pot + '</p>' + (lead ? '<p class="lead">' + lead + '</p>' : '') + '</div>' +
-      '<a class="btn" href="' + g.origin + '/" data-app="' + g.appId + '" target="_blank" rel="noopener">PLAY</a></li>';
+/** MORE GAMES: every live game but the game of the week (`skip`), in the hub's order */
+function gameList(games, clips, stills, skip) {
+  return liveGames(games).filter(function (g) { return g.slug !== skip; }).map(function (g) {
+    return '<li data-game="' + g.slug + '"><a href="' + g.origin + '/" data-app="' + g.appId + '" target="_blank" rel="noopener">' + gameMedia(g, clips, stills, 'th', true) +
+      '<h3>' + gEsc(String(g.title).toUpperCase()) + '</h3></a></li>';
   }).join('');
 }
 /* games:end */
-var GAMES = /*GAMES:START*/[]/*GAMES:END*/, CLIPS = /*CLIPS:START*/[]/*CLIPS:END*/;
+var GAMES = /*GAMES:START*/[]/*GAMES:END*/, CLIPS = /*CLIPS:START*/[]/*CLIPS:END*/, STILLS = /*STILLS:START*/[]/*STILLS:END*/;
 function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
-/* ---- the wall: the snapshot inlined by scripts/build-hub.ts (0 = waiting, 1 or "NAME" = painted), then the live /positions ---- */
-var SNAPSHOT = /*SNAPSHOT:START*/[]/*SNAPSHOT:END*/;
-var grid = SNAPSHOT.map(function (v) { return { minted: Boolean(v), name: typeof v === 'string' ? v : '' }; });
-function paintWall() {
-  var html = '', painted = 0;
-  grid.forEach(function (c) { if (c.minted) painted++; html += '<div class="' + (c.minted ? 'm' : '') + '" title="' + esc(c.minted ? (c.name || 'painted') : 'waiting') + '"></div>'; });
-  document.getElementById('wallgrid').innerHTML = html;
-  Array.prototype.forEach.call(document.querySelectorAll('.painted'), function (b) { b.textContent = painted; });
-}
-paintWall();
-try {
-  fetch('https://otw-arcade.netlify.app/positions').then(function (r) { return r.json(); }).then(function (d) {
-    if (!Array.isArray(d) || !d.length) return;
-    grid = d.filter(function (x) { return x.tier === 'name' || x.tier === 'pfp'; }).sort(function (a, b) { return a.position - b.position; })
-      .map(function (x) { return { minted: Boolean(x.minted), name: x.name || '' }; });
-    paintWall();
-  }).catch(function () {});
-} catch (e) {}
-
-/* week:start  THIS WEEK = Friday 23:00 Lisbon -> next Friday 23:00 Lisbon, one closing for every game; week 1 ran from
-   Thursday 22 October 2026 00:00 to Friday 30 October 15:00 Lisbon, week 2 from there to Friday 6 November 23:00 (same as
-   src/shell/week.ts, pinned by tests/week.test.ts which evaluates this block). Sent to each game as ?from=&to= (UTC instants, [from, to)). */
-function lisbonWeek(now) {
-  var DAY = 86400000, fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
-  function parts(t) {
-    var o = {}; fmt.formatToParts(new Date(t)).forEach(function (p) { o[p.type] = Number(p.value); });
-    return { y: o.year, m: o.month, d: o.day, hh: o.hour, mm: o.minute, weekday: new Date(Date.UTC(o.year, o.month - 1, o.day)).getUTCDay() };
-  }
-  function toUtc(y, m, d, hh) {
-    var wall = Date.UTC(y, m - 1, d, hh), guess = wall;
-    for (var i = 0; i < 2; i++) { var p = parts(guess); guess += wall - Date.UTC(p.y, p.m - 1, p.d, p.hh, p.mm); }
-    return guess;
-  }
-  var iso = function (t) { return new Date(t).toISOString(); }, firstTo = toUtc(2026, 10, 30, 15), secondTo = toUtc(2026, 11, 6, 23);
-  if (now < firstTo) return { from: iso(toUtc(2026, 10, 22, 0)), to: iso(firstTo) };
-  if (now < secondTo) return { from: iso(firstTo), to: iso(secondTo) };
-  var p = parts(now), back = (p.weekday - 5 + 7) % 7, friday = new Date(Date.UTC(p.y, p.m - 1, p.d) - back * DAY);
-  var from = toUtc(friday.getUTCFullYear(), friday.getUTCMonth() + 1, friday.getUTCDate(), 23);
-  if (from > now) { var prev = new Date(friday.getTime() - 7 * DAY); from = toUtc(prev.getUTCFullYear(), prev.getUTCMonth() + 1, prev.getUTCDate(), 23); }
-  var s = parts(from), next = new Date(Date.UTC(s.y, s.m - 1, s.d) + 7 * DAY);
-  return { from: iso(from), to: iso(toUtc(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate(), 23)) };
-}
-/* week:end */
-
-/* ---- the week's number, the countdowns, and the card service's /finale.json every 20 seconds: the game of the week (its
-   Final before, during and after; with none this week, the biggest pot) and every game's pot ---- */
-var week = lisbonWeek(Date.now());
-var FIRST_FROM = '2026-10-21T23:00:00.000Z', SECOND_FROM = '2026-10-30T15:00:00.000Z', SECOND_TO = Date.parse('2026-11-06T23:00:00.000Z');
-/* weeks 1 and 2 are odd lengths; from week 3, Friday to Friday (a DST change moves an end by an hour, hence the rounding) */
-var weekN = week.from === FIRST_FROM ? 1 : week.from === SECOND_FROM ? 2 : 3 + Math.round((Date.parse(week.from) - SECOND_TO) / 6048e5);
-document.getElementById('weekNo').textContent = 'Week ' + weekN;
+/* ---- the card service's /finale.json every 20 seconds: before (the countdown), live (the top 3), after (the winners) ---- */
 var live = null, shownClip = null;
 function clock(left) {
-  var z = function (v) { return String(v).padStart(2, '0'); };
-  return Math.floor(left / 864e5) + 'D ' + z(Math.floor(left % 864e5 / 36e5)) + ':' + z(Math.floor(left % 36e5 / 6e4)) + ':' + z(Math.floor(left % 6e4 / 1e3));
-}
-/* "FRI NOV 6 · 4PM → 11PM LISBON · 8AM SF · 11AM NY": a finale's hours in the three cities */
-function cities(from, to) {
-  var at = function (t, zone) { return new Date(t).toLocaleString('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit', hour12: true }).replace(':00', '').replace(/\s/g, '').toUpperCase(); };
-  return new Date(from).toLocaleString('en-US', { timeZone: 'Europe/Lisbon', weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '').toUpperCase() +
-    ' · ' + at(from, 'Europe/Lisbon') + ' → ' + at(to, 'Europe/Lisbon') + ' LISBON · ' + at(from, 'America/Los_Angeles') + ' SF · ' + at(from, 'America/New_York') + ' NY';
+  var z = function (v) { return String(v).padStart(2, '0'); }, d = Math.floor(left / 864e5);
+  return (d ? d + 'D ' : '') + z(Math.floor(left % 864e5 / 36e5)) + ':' + z(Math.floor(left % 36e5 / 6e4)) + ':' + z(Math.floor(left % 6e4 / 1e3));
 }
 function plainText(id, text) { document.getElementById(id).textContent = text; }
 function show(id, on) { document.getElementById(id).hidden = !on; }
-/** the game of the week: the Final's (before, live, after), else the biggest pot of the week ("hot") */
-function weekGame(d) {
-  var f = d.finale, list = liveGames(GAMES), find = function (slug) { return list.filter(function (g) { return g.slug === slug; })[0] || null; };
-  if (f && f.game) return { mode: f.state, game: find(f.game.slug) || { slug: f.game.slug, title: f.game.title, origin: f.game.origin, artist: { name: f.game.artist, panel: null }, line: '' } };
-  var top = (d.games || []).filter(function (p) { return find(p.slug); })[0];
-  return { mode: 'hot', game: top ? find(top.slug) : list[0] || null };
+function scoreText(n) { return Number(n).toLocaleString('en-US'); }
+/** "0.1023": the prize as the service says it, its trailing zeros dropped ("0.1") */
+function ethText(e) { return String(e).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''); }
+/** "THIS FRIDAY", "TODAY", or the date: the day of the final in the visitor's own calendar */
+function dayOf(t) {
+  var at = new Date(t), now = new Date(), days = Math.round((new Date(at.getFullYear(), at.getMonth(), at.getDate()) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+  if (days <= 0) return 'TODAY';
+  if (days === 1) return 'TOMORROW';
+  return days < 7 ? 'THIS ' + at.toLocaleDateString('en-US', { weekday: 'long' }).toUpperCase() : at.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase();
 }
-function potOf(d, slug) { return (d.games || []).filter(function (p) { return p.slug === slug; })[0] || null; }
-function rows(top) {
-  return top.map(function (r) { return '<div class="r"><span class="k">' + esc(r.rank) + '</span><span class="p">' + esc(r.name) + '</span><span class="s">' + esc(scoreText(r.score)) + '</span>' + (r.eth ? '<span class="e">' + esc(r.eth) + ' ETH</span>' : '<span></span>') + '</div>'; }).join('');
+/** "Fri, Nov 13, 5:00 PM GMT+1": the start in the visitor's own time zone */
+function localTime(t) { return new Date(t).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }); }
+function gameOf(f) {
+  return liveGames(GAMES).filter(function (g) { return g.slug === f.game.slug; })[0] || { slug: f.game.slug, title: f.game.title, origin: f.game.origin, artist: { name: f.game.artist } };
+}
+function topRows(top, amounts) {
+  return top.map(function (r) { return '<div class="r"><span class="k">' + esc(r.rank) + '</span><span class="p">' + esc(r.name) + '</span><span class="s">' + esc(scoreText(r.score)) + '</span>' + (amounts ? '<span class="e">' + esc(r.eth) + ' ETH</span>' : '') + '</div>'; }).join('');
 }
 function drawWeek(d) {
-  var w = weekGame(d), f = d.finale, g = w.game, box = document.getElementById('top');
-  if (!g) return;
-  var title = String(g.title).toUpperCase(), artist = g.artist && g.artist.name, panel = g.artist && g.artist.panel;
-  box.className = 'week' + (w.mode === 'hot' ? ' hot' : '');
-  plainText('wLabel', w.mode === 'hot' ? 'Hottest game this week' : w.mode === 'after' ? 'Game of week ' + f.n : 'Game of the week');
+  var f = d.final, g = gameOf(f), on = d.stage === 'live', title = String(g.title).toUpperCase();
+  var box = document.getElementById('top');
+  box.hidden = false; box.className = 'week' + (on ? ' live' : '');
+  plainText('wLabel', on ? 'Live now on X' : dayOf(f.from) + ' · live on X');
   plainText('wGame', title);
-  plainText('wBy', (artist ? 'by ' + artist : '') + (panel ? ' · panel ' + panel : ''));
-  plainText('wLine', g.line || '');
-  if (shownClip !== g.slug) { shownClip = g.slug; document.getElementById('wClip').innerHTML = gameMedia(g, CLIPS, 'v', false); }
-  // THIS GAME'S PRIZE: the Final's, never on the hottest game
-  show('wPrize', w.mode !== 'hot');
-  if (w.mode !== 'hot') {
-    plainText('pBig', '0.1 ETH' + (f.extra ? ' + ' + f.extra : ''));
-    plainText('pSplit', (f.prizesEth || []).join(' / ') + ' ETH');
-    show('pBonus', Boolean(f.bonus)); plainText('pBonus', f.bonus || '');
-  }
-  // the block under it
-  var fin = document.getElementById('final'), play = document.getElementById('fPlay'), practice = document.getElementById('fPractice'), space = document.getElementById('fSpace'), top = document.getElementById('fTop');
-  fin.hidden = false; fin.className = 'final' + (w.mode === 'live' ? ' on' : '');
-  play.href = practice.href = g.origin + '/'; play.textContent = 'PLAY ' + title + ' →';
-  var pot = potOf(d, g.slug), leader = pot && pot.leader;
-  plainText('fLabel', w.mode === 'hot' ? 'This week\'s pot · ' + (pot ? pot.potEth : '—') + ' ETH' : w.mode === 'live' ? 'Live now · the Final, live on X' : w.mode === 'after' ? 'The Final of week ' + f.n + ' · the winners' : 'The Final · live on X');
-  plainText('fWhen', w.mode === 'hot' ? 'The best score of the week takes it · Friday 11PM Lisbon' : cities(f.from, f.to));
-  var beat = document.getElementById('fBeat'), best = w.mode === 'live' ? f.top[0] : w.mode === 'after' ? null : leader;
-  beat.hidden = w.mode === 'after';
-  beat.innerHTML = best ? 'Score to beat <b>' + esc(scoreText(best.score)) + '</b> · ' + esc(best.name) : w.mode === 'live' ? 'No score yet. Be the first.' : 'No score this week yet.';
-  top.hidden = w.mode !== 'live' && w.mode !== 'after';
-  if (!top.hidden) top.innerHTML = '<div class="fh"><span>Top ' + f.places + (w.mode === 'live' ? ' now' : '') + '</span><span>' + (w.mode === 'live' ? 'If it ended now' : 'Paid Saturday') + '</span></div>' +
-    (f.top.length ? rows(f.top) : '<p class="empty">' + (w.mode === 'live' ? 'No score yet. Be the first.' : 'No score in the seven hours.') + '</p>');
-  space.hidden = !(w.mode === 'live' && f.space && /^https:\/\/x\.com\/i\/spaces\/[A-Za-z0-9]+\/?$/.test(f.space));
+  plainText('wBy', 'a game by ' + ((g.artist && g.artist.name) || f.game.artist));
+  if (shownClip !== g.slug) { shownClip = g.slug; document.getElementById('wClip').innerHTML = gameMedia(g, CLIPS, STILLS, 'v', false); }
+  plainText('wWin', 'WIN ' + ethText(f.winEth) + ' ETH');
+  show('wBonus', Boolean(f.bonus)); plainText('wBonus', f.bonus || '');
+  var top = document.getElementById('wTop');
+  top.hidden = !on;
+  if (on) top.innerHTML = f.top.length ? topRows(f.top, false) : '<p class="empty">No score yet. Be the first.</p>';
+  var play = document.getElementById('wPlay');
+  play.href = g.origin + '/'; play.textContent = on ? 'PLAY · 1 CREDIT' : 'PLAY';
+  show('wFree', !on);
+  var space = document.getElementById('wSpace');
+  space.hidden = !(on && f.space && /^https:\/\/x\.com\/i\/spaces\/[A-Za-z0-9]+\/?$/.test(f.space));
   if (!space.hidden) space.href = f.space;
-  var next = document.getElementById('fNext');
-  next.hidden = !(w.mode === 'after' && f.next);
-  if (!next.hidden) next.textContent = 'Next Final: ' + (f.next.game ? f.next.game.title + ', ' : '') + cities(f.next.from, f.next.to) + '.';
   return g.slug;
+}
+function drawLast(d) {
+  var f = d.final;
+  show('last', true);
+  ['lLabel', 'lGame', 'lBy', 'lTop', 'lPaid'].forEach(function (id) { show(id, Boolean(f)); });
+  if (!f) return;
+  plainText('lGame', f.game.title);
+  plainText('lBy', 'a game by ' + f.game.artist + ' · WIN ' + ethText(f.winEth) + ' ETH');
+  document.getElementById('lTop').innerHTML = f.top.length ? topRows(f.top, true) : '<p class="r">No score in the final.</p>';
+  plainText('lPaid', f.paid ? 'Paid' : 'Paid Saturday');
 }
 function drawLive(d) {
   live = d;
-  var skip = drawWeek(d);
-  document.getElementById('gameList').innerHTML = gameList(GAMES, CLIPS, d.games, skip);
-  show('howFinale', Boolean(d.finale));
+  var on = d.stage === 'before' || d.stage === 'live', skip = null;
+  if (on) skip = drawWeek(d); else { show('top', false); shownClip = null; }
+  if (!on) drawLast(d); else show('last', false);
+  plainText('moreTitle', on ? 'More games' : 'Free games');
+  document.getElementById('gameList').innerHTML = gameList(GAMES, CLIPS, STILLS, skip);
   tick();
 }
 function loadLive() {
   try {
     fetch(CARDS_SITE + '/finale.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
-      if (d && typeof d.plays === 'number') drawLive(d);
-    }).catch(function () { if (!live) drawLive({ plays: 0, games: [], finale: null }); });
+      if (d && typeof d.stage === 'string') drawLive(d);
+    }).catch(function () {});
   } catch (e) {}
 }
 function tick() {
-  var now = Date.now(), weekLeft = clock(Math.max(0, Date.parse(week.to) - now));
-  plainText('countdown', weekLeft);
-  if (!live) return;
-  var w = weekGame(live), f = live.finale;
-  plainText('fCount', w.mode === 'hot' ? 'CLOSES IN ' + weekLeft : w.mode === 'live' ? 'ENDS IN ' + clock(Math.max(0, Date.parse(f.to) - now)) : w.mode === 'before' ? 'STARTS IN ' + clock(Math.max(0, Date.parse(f.from) - now)) : 'CLOSED');
+  if (!live || !live.final || (live.stage !== 'before' && live.stage !== 'live')) return;
+  var f = live.final, now = Date.now(), when = document.getElementById('wWhen');
+  if (live.stage === 'live') when.innerHTML = 'Ends in <b>' + clock(Math.max(0, Date.parse(f.to) - now)) + '</b>';
+  else when.innerHTML = 'The final starts in <b>' + clock(Math.max(0, Date.parse(f.from) - now)) + '</b><small>' + esc(localTime(f.from)) + '</small>';
   // a stage's end: the next reading says what comes next
-  if (f && ((f.state === 'live' && now >= Date.parse(f.to)) || (f.state === 'before' && now >= Date.parse(f.from)))) { live = null; loadLive(); }
+  if ((live.stage === 'live' && now >= Date.parse(f.to)) || (live.stage === 'before' && now >= Date.parse(f.from))) { live = null; loadLive(); }
 }
-tick(); setInterval(tick, 1000);
+setInterval(tick, 1000);
 loadLive(); setInterval(loadLive, 20000);
-/* the live list: the page was drawn from the list as it was at build; a game put on the hub since (or hidden, or moved)
-   is drawn now, with no new build of the hub */
+/* the live list: a game put on the hub since the build (or hidden, or moved) is drawn now, with no new build of the hub */
 try {
   fetch(CARDS_SITE + '/games.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (games) {
     if (!liveGames(games).length || JSON.stringify(liveGames(games)) === JSON.stringify(liveGames(GAMES))) return;
     GAMES = games;
-    if (live) drawLive(live); else document.getElementById('gameList').innerHTML = gameList(GAMES, CLIPS, null, null);
+    if (live) drawLive(live); else document.getElementById('gameList').innerHTML = gameList(GAMES, CLIPS, STILLS, null);
   }).catch(function () {});
 } catch (e) {}
 
-/* ---- the people of the wall: the card service's people/all.json (every sprite of the Sprite Party event, newest first:
-   one matched to a name of the wall with that name and its panel, any other as a guest under its Sprite Party name);
-   a sprite sheet is 4 × 4 frames of 48 px, row 2 faces us, 4 steps of 130 ms ---- */
-try {
-  fetch('https://wall-arcade-cards.netlify.app/people/all.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (all) {
-    if (!Array.isArray(all)) return;
-    var shown = all.filter(function (c) { return c && c.sprite && /^https:\/\/wall-arcade-cards\.netlify\.app\/people\/sprites\/[0-9a-f-]{36}\.png$/.test(c.sprite.url); });
-    document.getElementById('peopleAll').textContent = shown.length;
-    document.getElementById('peopleNoun').textContent = shown.length === 1 ? 'character' : 'characters';
-    document.getElementById('peopleOn').textContent = shown.filter(function (c) { return !c.guest; }).length;
-    document.getElementById('sprites').innerHTML = shown.map(function (c) {
-      return '<div class="who"><div class="walk" style="background-image:url(' + c.sprite.url + ')" role="img" aria-label="' + esc(c.name) + '"></div>' +
-        '<span class="nm">' + esc(c.name) + '</span>' + (c.guest ? '<span class="pn guest">guest</span>' : '<span class="pn">#' + esc(c.panel) + '</span>') + '</div>';
-    }).join('');
-  }).catch(function () {});
-} catch (e) {}
-
-/* ---- the (i): THE WALL ARCADE and its teaser (loaded at the first opening, muted, looping; one button for the sound) ---- */
-var how = document.getElementById('how'), teaser = document.getElementById('teaser'), sound = document.getElementById('sound');
-function playTeaser() { var p = teaser.play(); if (p && p.catch) p.catch(function () {}); }
-sound.onclick = function () {
-  teaser.muted = !teaser.muted;
-  if (!teaser.muted) playTeaser();
-  sound.textContent = teaser.muted ? 'SOUND OFF' : 'SOUND ON';
-  sound.setAttribute('aria-pressed', String(!teaser.muted));
+/* ---- the (i); GET MY 5 FREE ENTRIES loads people-gate.js (with the Connect SDK, ~500 KB) at its first opening ---- */
+var how = document.getElementById('how'), gate = false;
+document.getElementById('infoBtn').onclick = function () {
+  if (how.showModal) how.showModal(); else how.setAttribute('open', '');
+  if (!gate) { gate = true; var s = document.createElement('script'); s.type = 'module'; s.src = 'people-gate.js'; document.body.appendChild(s); }
 };
-document.getElementById('infoBtn').onclick = function () { if (how.showModal) how.showModal(); else how.setAttribute('open', ''); playTeaser(); };
 document.getElementById('howClose').onclick = function () { if (how.close) how.close(); else how.removeAttribute('open'); };
 how.addEventListener('click', function (e) { if (e.target === how && how.close) how.close(); });   // a tap on the backdrop
-how.addEventListener('close', function () { teaser.pause(); });
-</script>
-<script>
-/* the PEOPLE gate and GET MY FREE PLAYS (people-gate.js, with the Connect SDK, ~500 KB) load only when one of them comes near */
-(function () {
-  var people = document.getElementById('people'), load = function () { var s = document.createElement('script'); s.type = 'module'; s.src = 'people-gate.js'; document.body.appendChild(s); };
-  if (!('IntersectionObserver' in window)) { load(); return; }
-  var seen = new IntersectionObserver(function (entries) { if (entries.some(function (e) { return e.isIntersecting; })) { seen.disconnect(); load(); } }, { rootMargin: '600px 0px' });
-  seen.observe(people); seen.observe(document.getElementById('welcome'));
-})();
 </script>
 <script src="./tag.js" data-view="hub_view"></script>
 </body>

@@ -1,6 +1,7 @@
 // The preview's admin page (scripts/build-hub.ts --preview swaps hub/admin-env.ts for this file; never in the real page): the
 // card service is a stand-in in memory, with made-up players, and the wallet another: nothing here can reach a chain, a real
-// wallet or the service. The numbers come from the real calculation (cards/src/jackpot.ts, cards/src/finale.ts).
+// wallet or the service. The numbers and checks come from the real code (cards/src/jackpot.ts, cards/src/finale.ts, cards/src/cycle.ts).
+import { launchOf, stageOf, type Launch } from '../cards/src/cycle.js';
 import { csvOf, FINALE_WEI, topFive, topTen } from '../cards/src/finale.js';
 import type { Game } from '../cards/src/games.js';
 import { buildPlan } from '../cards/src/jackpot.js';
@@ -18,10 +19,11 @@ const best = (n: number, name: string, score: number): { wallet: string; name: s
 const PLAN = buildPlan(WEEK, { [uuid(1)]: 96, [uuid(2)]: 214, [uuid(3)]: 41 }, GAMES, { [uuid(1)]: best(1, 'player-one.eth', 2432), [uuid(2)]: best(2, 'player-two.eth', 41596), [uuid(3)]: best(6, 'player-six.eth', 870) }, false, { pick: PICK, winners: WINNERS, prizeWei: FINALE_WEI });
 
 let week: Record<string, unknown> = { plan: PLAN, status: 'due', computedAt: WEEK.to };
-const later = Date.UTC(2026, 10, 13, 16), finale = (n: number, i: number): { n: number; from: string; to: string; open: boolean; pick: { appId: string; title: string; artist: string } | null } => ({ n, from: new Date(later + i * 7 * 86_400_000).toISOString(), to: new Date(later + i * 7 * 86_400_000 + 7 * 3_600_000).toISOString(), open: true, pick: null });
 const BOARD = [entry(9, 'demo-artist.eth', 9800), ...[9120, 8760, 7340, 6010, 5525, 4410, 3980, 2215, 1870, 900].map((score, i) => entry(i + 1, i % 3 === 2 ? '' : `player-${i + 1}.eth`, score))];
-const finales: { n: number; from: string; to: string; open: boolean; closed?: boolean; pick: { appId: string; title: string; artist: string; bonus?: string; extra?: string; space?: string } | null }[] = [{ n: 2, from: '2026-11-06T16:00:00.000Z', to: WEEK.to, open: false, closed: true, pick: { appId: uuid(2), title: 'GATE RUSH', artist: 'Demo Artist', extra: '10 coffees', bonus: 'Top 10: a Demo Artist coffee NFT' } }, finale(3, 0), finale(4, 1), finale(5, 2)];
-const offered = GAMES.filter((g) => g.payoutWallet).map((g) => ({ appId: g.appId, title: g.title, artist: g.artist.name }));
+let launch: Launch | null = null;
+const closed = [{ n: 2, title: 'GATE RUSH', artist: 'Demo Artist', to: WEEK.to }];
+const offered = GAMES.map((g) => ({ appId: g.appId, title: g.title, artist: g.artist.name }));
+const launched = (): unknown => ({ ok: true, launch: launch && { ...launch, stage: stageOf(Date.now(), launch) }, offered, closed });
 const weeks = (): unknown => ({ ok: true, weeks: [week], treasury: TREASURY, disperse: DISPERSE });
 
 export const demo = {
@@ -38,19 +40,20 @@ export const demo = {
   },
   async call(body: Record<string, unknown>): Promise<{ code: number; data: unknown }> {
     if (body.action === 'whoami') return { code: 200, data: { wallet: `${TREASURY} (preview)`, games: GAMES } };
-    if (body.action === 'finale') return { code: 200, data: { ok: true, finales, offered } };
-    if (body.action === 'finale-top10') { const rows = topTen(BOARD, fake(9)); return { code: 200, data: { ok: true, n: 2, title: 'GATE RUSH', rows, csv: csvOf(rows) } }; }
-    if (body.action === 'finale-space') {
-      const row = finales.find((f) => f.n === body.week), space = typeof body.space === 'string' ? body.space.trim() : '';
-      if (row?.pick) { const { space: _old, ...rest } = row.pick; row.pick = { ...rest, ...(space ? { space } : {}) }; }
-      return { code: 200, data: { ok: true, finales, offered } };
+    if (body.action === 'launch') return { code: 200, data: launched() };
+    if (body.action === 'finale-top10') { const rows = topTen(BOARD, fake(9)); return { code: 200, data: { ok: true, n: body.week, title: 'GATE RUSH', rows, csv: csvOf(rows) } }; }
+    if (body.action === 'launch-new') {
+      const made = launchOf(body, GAMES, 3, Date.now(), 'demo');
+      if ('error' in made) return { code: 400, data: made };
+      launch = made;
+      return { code: 200, data: launched() };
     }
-    if (body.action === 'finale-pick') {
-      const row = finales.find((f) => f.n === body.week), chosen = offered.find((g) => g.appId === body.appId) ?? null;
-      const word = (k: string): string => (typeof body[k] === 'string' ? (body[k] as string).trim() : '');
-      if (row) row.pick = chosen && { appId: chosen.appId, title: chosen.title, artist: chosen.artist, ...Object.fromEntries(['bonus', 'extra', 'space'].filter((k) => word(k)).map((k) => [k, word(k)])) };
-      return { code: 200, data: { ok: true, finales, offered } };
+    if (body.action === 'launch-edit' && launch) {
+      const { bonus: _b, space: _s, ...rest } = launch, word = (k: string): string => (typeof body[k] === 'string' ? (body[k] as string).trim() : '');
+      launch = { ...rest, ...(word('bonus') ? { bonus: word('bonus') } : {}), ...(word('space') ? { space: word('space') } : {}) };
+      return { code: 200, data: launched() };
     }
+    if (body.action === 'launch-cancel') { launch = null; return { code: 200, data: launched() }; }
     if (body.action === 'jackpot-paid') week = { ...week, status: 'paid', hash: body.hash, wall: '0x00000000000000000000000000000000000a11ce', paidAt: new Date().toISOString() };
     return { code: 200, data: weeks() };
   },

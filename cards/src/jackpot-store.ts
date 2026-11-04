@@ -1,7 +1,6 @@
 // The jackpot's store on Netlify Blobs (store "jackpot"): earnings.json, live.json, week-<n>.json and finale-<n>.json (cards/src/jackpot-service.ts).
 import { getStore } from '@netlify/blobs';
 import { FINALE_PUBLIC } from './finale.js';
-import { SITE } from './games.js';
 import { gamesStore } from './games-store.js';
 import type { JackpotDeps } from './jackpot-service.js';
 import { RPCS } from './pot.js';
@@ -29,13 +28,9 @@ export function jackpotDeps(): JackpotDeps {
 }
 
 /** A Netlify draft's: Blobs are shared by every deploy, so a draft reads and never writes. RARE_PROFILE_TOKEN is production's only,
- *  so its plays are those of production's public earnings.json, the 15-minute reading. It shows the FINALE, for review. */
+ *  so a draft counts no paid play of a final (its ?demo= shows them). */
 export function draftDeps(): JackpotDeps {
   const deps = jackpotDeps();
-  const plays = async (): Promise<{ total: number; bySlug: Record<string, number> }> => {
-    const doc = await (await fetch(`${SITE}/earnings.json`, { signal: AbortSignal.timeout(5000) })).json() as { credits: number; games?: { slug: string; credits: number }[] };
-    return { total: doc.credits, bySlug: Object.fromEntries((doc.games ?? []).map((g) => [g.slug, g.credits])) };
-  };
-  return { ...deps, token: undefined, finale: true, plays,
+  return { ...deps, token: undefined, finale: true, credits: async () => 0,
     store: { getText: async (key) => (key === 'live.json' ? null : deps.store.getText(key)), set: async () => undefined } };
 }

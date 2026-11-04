@@ -1,15 +1,7 @@
-// GET /pot: THE WALL ARCADE's jackpot, the treasury's balance, live (cards/src/pot.ts). Public, read-only, cached 60 s.
-import { currentPot, treasuryBalance } from '../../src/pot.js';
-import { potStore } from '../../src/pot-store.js';
-
-const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' };
-export default async (): Promise<Response> => {
-  try {
-    const pot = await currentPot({ store: potStore(), balance: () => treasuryBalance() });
-    return new Response(JSON.stringify(pot), { headers: { ...headers, 'Cache-Control': 'public, max-age=60', 'Netlify-CDN-Cache-Control': 'public, s-maxage=60' } });
-  } catch {
-    return new Response(JSON.stringify({ error: 'the jackpot cannot be read right now' }), { status: 503, headers: { ...headers, 'Cache-Control': 'no-store' } });
-  }
-};
+// GET /pot: no pot any more (the arcade is free; only the final is paid, cards/src/cycle.ts). The games built from the kit, ours
+// and the artists', read it under their board and show "Jackpot … ETH" only when it holds an amount: answered without one, the
+// line goes from every game at once, with no new version of the artists' games.
+const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=300' };
+export default async (): Promise<Response> => new Response(JSON.stringify({ pot: null }), { headers });
 
 export const config = { path: '/pot' };

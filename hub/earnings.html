@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@500&family=Inter:wght@300;400&display=swap" rel="stylesheet">
 <style>
-/* EARNINGS: the week so far, game by game, from the card service's /earnings.json (cards/src/jackpot.ts: the calculation the
-   week's payment uses, read again every 15 minutes). The builders page's look (concrete / ink / chalk, one blue). Public. */
+/* EARNINGS: the final so far, from the card service's /earnings.json (cards/src/cycle.ts: the calculation its payment uses,
+   read again every 15 minutes). The builders page's look (concrete / ink / chalk, one blue). Public. */
 :root{--concrete:#DEDBD3;--ink:#0B0B0B;--chalk:#F2F0EB;--label:#6B685F;--rule:#C4C0B6;--blue:#2E7FD6;--red:#B3261E;
   --anton:Anton,Impact,'Arial Narrow',sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace;--inter:Inter,system-ui,sans-serif;--padx:max(16px,5%)}
 *{box-sizing:border-box}
@@ -28,7 +28,7 @@ h1{font-size:clamp(52px,9vw,120px);margin-top:20px}
 .rule{margin-top:14px;max-width:60ch;font:300 clamp(16px,1.5vw,19px)/1.5 var(--inter)}
 .when{margin-top:12px}
 .list{margin-top:32px;border-top:1px solid var(--ink)}
-.row{display:grid;grid-template-columns:minmax(0,2fr) 90px minmax(0,2fr) minmax(0,2fr);gap:16px;align-items:baseline;padding:16px 0;border-bottom:1px solid var(--rule)}
+.row{display:grid;grid-template-columns:40px minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:baseline;padding:16px 0;border-bottom:1px solid var(--rule)}
 .row.head{padding:10px 0;border-bottom:1px solid var(--ink)}
 .title{font:400 clamp(22px,2.4vw,30px)/1 var(--anton);text-transform:uppercase;overflow-wrap:anywhere}
 .num{font:500 16px/1.3 var(--mono)}
@@ -37,26 +37,20 @@ h1{font-size:clamp(52px,9vw,120px);margin-top:20px}
 .message{margin-top:32px;font:400 16px/1.5 var(--inter);color:var(--label)}
 footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 24px;padding:24px var(--padx) 32px;font:400 13px/1.5 var(--inter);color:var(--label)}
 footer a{color:var(--label)}
-@media (max-width:760px){
-  .row{grid-template-columns:1fr 1fr;gap:10px 16px}
-  .row.head{display:none}
-  .title{grid-column:1 / -1}
-  .credits{grid-column:1 / -1}
-  .tag{display:block;margin-bottom:4px;font:500 11px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--label)}
-}
+@media (max-width:760px){ .row{grid-template-columns:24px minmax(0,1fr) auto auto;gap:10px} }
 </style>
 </head>
 <body>
 <main>
   <a class="back" href="./">← THE WALL ARCADE</a>
-  <p class="lbl" id="week" style="margin-top:28px">This week</p>
+  <p class="lbl" id="week" style="margin-top:28px">The final</p>
   <h1 class="anton">Earnings</h1>
   <p class="total" id="total" aria-live="polite">— ETH</p>
-  <p class="rule">If the week ended now. Each credit played is worth 0.0001 ETH: 50% to the game's best score, 40% to its artist, 10% to the wall. The week closes every Friday at 23:00 Lisbon, paid on Saturday.</p>
+  <p class="rule">Every game is free; only the final is paid, 1 credit (0.0001 ETH) a play. The prize: NFC's 0.1 ETH plus 50% of each play, to the top 5 (40 / 25 / 15 / 12 / 8 %). 25% to the game's artist, 25% to NFC. Paid on Saturday.</p>
   <p class="lbl when" id="when"></p>
-  <p class="message" id="message" aria-live="polite">Reading the week…</p>
+  <p class="message" id="message" aria-live="polite">Reading the final…</p>
   <div class="list" id="list" hidden>
-    <div class="row head lbl"><span>Game</span><span>Credits</span><span>Artist's share</span><span>Best score's share</span></div>
+    <div class="row head lbl"><span>#</span><span>Player</span><span>Score</span><span>Prize</span></div>
     <div id="rows"></div>
   </div>
 </main>
@@ -68,29 +62,24 @@ function node(cls, text, tag) {
   var n = document.createElement('div'); n.className = cls; n.textContent = text;
   return n;
 }
-function share(label, name, eth) {
-  var box = document.createElement('div'), tag = node('tag', label);
-  box.append(tag, node('num', eth + ' ETH'), node('who', name));
-  return box;
-}
 function lisbon(t) { return new Date(t).toLocaleString('en-GB', { timeZone: 'Europe/Lisbon', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
 function draw(d) {
-  $('week').textContent = 'Week ' + d.week.n + ' · ends ' + lisbon(d.week.to) + ' Lisbon';
-  $('total').textContent = d.totalEth + ' ETH';
-  $('when').textContent = d.credits + (d.credits === 1 ? ' credit' : ' credits') + ' played · updated ' + lisbon(d.updatedAt);
-  $('rows').replaceChildren.apply($('rows'), d.games.map(function (g) {
-    var row = document.createElement('div'), credits = document.createElement('div');
+  var f = d.final;
+  if (!f) { $('message').textContent = 'No final has started yet. Next final: soon.'; $('message').hidden = false; $('list').hidden = true; return; }
+  $('week').textContent = 'Final ' + f.n + ' · ' + f.title + ' by ' + f.artist + ' · ' + (f.closed ? 'closed ' : 'ends ') + lisbon(f.to) + ' Lisbon';
+  $('total').textContent = 'WIN ' + f.prizeEth + ' ETH';
+  $('when').textContent = f.plays + (f.plays === 1 ? ' paid play' : ' paid plays') + ' · the artist ' + f.artistEth + ' ETH · NFC ' + f.nfcEth + ' ETH · updated ' + lisbon(d.updatedAt);
+  $('rows').replaceChildren.apply($('rows'), f.winners.map(function (w) {
+    var row = document.createElement('div');
     row.className = 'row';
-    credits.className = 'credits'; credits.append(node('tag', 'Credits'), node('num', String(g.credits)));
-    row.append(node('title', g.title), credits, share("Artist's share", g.toWall ? 'To the wall' : g.artist, g.artistEth),
-      share("Best score's share", g.bestName ? g.bestName + ' · ' + g.bestScore.toLocaleString('en-US') : 'No score yet', g.bestEth));
+    row.append(node('num', String(w.rank)), node('who', w.name), node('num', Number(w.score).toLocaleString('en-US')), node('num', w.eth + ' ETH'));
     return row;
   }));
-  $('message').hidden = true; $('list').hidden = false;
+  $('message').hidden = f.winners.length > 0; $('message').textContent = 'No score yet.'; $('list').hidden = false;
 }
 function load() {
   fetch('https://wall-arcade-cards.netlify.app/earnings.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(draw).catch(function () {
-    if ($('list').hidden) $('message').textContent = 'The week cannot be read right now. Try again in a minute.';
+    if ($('list').hidden) $('message').textContent = 'The final cannot be read right now. Try again in a minute.';
   });
 }
 load(); setInterval(load, 60000);

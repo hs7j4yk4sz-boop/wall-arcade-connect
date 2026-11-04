@@ -5,7 +5,8 @@
 // that wallet's name, valid 2 minutes. The link opens in the instant of the click (a window opened at once, sent to the
 // link when it arrives); another click asks for a new token. Anyone else keeps "People of the wall only." and SIGN IN.
 // Sign-in only: no game authorization, no payment on this page. Connect opens in a popup on the click.
-// GET MY FREE PLAYS, under the game of the week: a new wallet signs in, the card service (POST /api/welcome) checks the session with
+// The page holds either part or both: people.html the PEOPLE section, the hub's (i) GET MY 5 FREE ENTRIES.
+// GET MY 5 FREE ENTRIES: a new wallet signs in, the card service (POST /api/welcome) checks the session with
 // SuperRare and grants its 5 credits, once.
 import { ConnectPopupBlockedError, createSuperRareClient } from '@rareprotocol/connect';
 
@@ -18,6 +19,7 @@ const out = $('gateOut'), inside = $('gateIn'), signIn = $<HTMLButtonElement>('s
 const add = $<HTMLButtonElement>('addYourself'), myName = $('myName'), hint = $('gateHint');
 
 const client = createSuperRareClient({ studioUrl: 'https://studio.superrare.com', apiUrl: 'https://api.superrare.com', connectUrl: 'https://connect.superrare.com' });
+const hasPeople = Boolean(document.getElementById('people'));
 const short = (a: string): string => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 /** The name a capture would go to: the wallet's first name without a character, else its first (as the card service picks). */
@@ -35,7 +37,7 @@ let signingIn = false;                                       // SIGN IN is runni
 /** Shows the section for whoever is signed in, once per wallet: a holder gets their name, the button and the instruction. */
 async function render(): Promise<void> {
   const wallet = client.auth.getSession()?.address.toLowerCase();
-  if (wallet === shownFor) return;
+  if (!hasPeople || wallet === shownFor) return;
   shownFor = wallet;
   inside.hidden = true; out.hidden = false;
   if (!wallet) { if (!signingIn) status.textContent = ''; return; }
@@ -54,7 +56,7 @@ async function render(): Promise<void> {
 }
 
 // ADD YOURSELF: the window opens in the instant of the click (no popup blocker), then goes to the freshly signed link
-add.addEventListener('click', async () => {
+if (hasPeople) add.addEventListener('click', async () => {
   const win = window.open('', '_blank');
   add.disabled = true; status.textContent = 'Opening Sprite Party…';
   try {
@@ -76,37 +78,37 @@ add.addEventListener('click', async () => {
 
 // prepared when the section comes into view, so the tap opens Connect at once (iOS keeps a blank window otherwise)
 let prepared = false;
-new IntersectionObserver((entries, observer) => {
+if (hasPeople) new IntersectionObserver((entries, observer) => {
   if (!entries.some((e) => e.isIntersecting) || prepared || client.auth.getSession()) return;
   prepared = true; observer.disconnect();
   void client.auth.prepareLogin().catch(() => { prepared = false; });
 }).observe($('people'));
 
-const claim = $<HTMLButtonElement>('welcomeClaim'), said = $('welcomeSaid');
+const claim = document.getElementById('welcomeClaim') as HTMLButtonElement | null, said = $('welcomeSaid');
 const answers: Record<string, string> = {
-  granted: '5 plays are in your wallet. Pick a game: each one starts with your consent.', already: 'This wallet already has its 5 free plays.',
-  known: 'This wallet has played here before: the 5 free plays are for new wallets. The people of the wall get 3 every Friday.', full: 'This week\'s 100 wallets are in. Come back after Friday 23:00 Lisbon.',
+  granted: '5 free entries are in your wallet, for the next final.', already: 'This wallet already has its 5 free entries.',
+  known: 'This wallet has played here before: the 5 free entries are for new wallets. The people of the wall get 3 every week.', full: 'This week\'s 100 wallets are in. Come back next week.',
 };
-claim.addEventListener('click', async () => {
+if (claim) claim.addEventListener('click', async () => {
   claim.disabled = true; said.textContent = 'SuperRare Connect is open in a popup.';
   let watch: ReturnType<typeof setInterval> | undefined;
   try {
     // login() ends after the session is saved, up to 20 s later (see SIGN IN): the session is what counts
     if (!client.auth.getSession()) await Promise.race([client.auth.login(), new Promise((signedIn) => { watch = setInterval(() => { if (client.auth.getSession()) signedIn(null); }, 500); })]);
     clearInterval(watch);
-    if (!client.auth.getSession()) { said.textContent = 'Sign in to get your plays.'; return; }
-    said.textContent = 'Adding your plays…';
+    if (!client.auth.getSession()) { said.textContent = 'Sign in to get your entries.'; return; }
+    said.textContent = 'Adding your entries…';
     const accessToken = await client.auth.getAccessToken();
     const response = await fetch(`${CARDS}/api/welcome`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accessToken }) });
     const data = await response.json().catch(() => ({})) as { state?: string; error?: string };
-    said.textContent = answers[data.state ?? ''] ?? data.error ?? 'The plays could not be added. Try again in a minute.';
+    said.textContent = answers[data.state ?? ''] ?? data.error ?? 'The entries could not be added. Try again in a minute.';
     void render();
   } catch (error) {
     said.textContent = error instanceof ConnectPopupBlockedError ? 'Allow pop-ups for this page, then press the button again.' : 'Sign-in failed. Try again.';
   } finally { clearInterval(watch); claim.disabled = false; }
 });
 
-signIn.addEventListener('click', async () => {
+if (hasPeople) signIn.addEventListener('click', async () => {
   signIn.disabled = true; signingIn = true;
   status.textContent = 'SuperRare Connect is open in a popup.';
   // login() ends after the session is saved (it still fetches the profile, up to 20 s, and a phone may hold it in the

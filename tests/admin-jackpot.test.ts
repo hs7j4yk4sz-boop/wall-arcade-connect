@@ -23,10 +23,6 @@ const heast: Best = { wallet: HEAST, name: 'heast.eth', score: 6753 };
 const WEEK1 = buildPlan(numberedWeek(Date.parse('2026-10-29T12:00:00Z')), { [uuid(1)]: 89, [uuid(2)]: 38, [uuid(3)]: 27 }, GAMES, { [uuid(1)]: { wallet: W77, name: '0x77d3…92e2', score: 2432 }, [uuid(2)]: heast, [uuid(3)]: heast });
 const PLAN = { ...WEEK1, n: 2 };                                 // week 1's numbers, as week 2: week 1 itself has no PAY
 const COFFEES = 'Top 10: a Bully Meow coffee NFT', CSV = `rank,wallet,ens,score\r\n"1","${HEAST}","heast.eth","812"\r\n"2","${W77}","","640"\r\n`;
-const FINALES = [
-  { n: 2, from: '2026-11-06T16:00:00.000Z', to: '2026-11-06T23:00:00.000Z', open: false, closed: true, pick: { appId: uuid(3), title: 'Dirty Signals Radio', artist: 'Bully Meow', extra: '10 coffees', bonus: COFFEES } },
-  { n: 3, from: '2026-11-13T16:00:00.000Z', to: '2026-11-13T23:00:00.000Z', open: true, closed: false, pick: null },
-];
 const SESSION = { credentials: { session: { sessionId: 'session-1', userId: 'user-1', address: OTHER, expiresAt: new Date(Date.now() + 3600_000).toISOString() }, refreshToken: 'refresh-1', refreshExpiresAt: new Date(Date.now() + 86400_000).toISOString() }, lineageId: 'session-1' };
 
 let browser: Browser, html: string, script: string;
@@ -52,7 +48,8 @@ async function open(wallet: { account: string; balance: bigint; chain?: string; 
     const body = r.request().postDataJSON() as Record<string, unknown>;
     posts.push(body);
     if (body.action === 'whoami') return r.fulfill({ headers: cors, json: { admin: true, wallet: OTHER, games: GAMES } });
-    if (body.action === 'finale' || body.action === 'finale-pick') return r.fulfill({ headers: cors, json: { ok: true, finales: FINALES, offered: [{ appId: uuid(3), title: 'Dirty Signals Radio', artist: 'Bully Meow' }] } });
+    if (body.action === 'launch') return r.fulfill({ headers: cors, json: { ok: true, launch: null, offered: [{ appId: uuid(3), title: 'Dirty Signals Radio', artist: 'Bully Meow' }], closed: [{ n: 2, title: 'Dirty Signals Radio', artist: 'Bully Meow', to: '2026-11-06T23:00:00.000Z' }] } });
+    if (body.action === 'launch-new') return r.fulfill({ headers: cors, json: { ok: true, launch: { n: 3, title: 'Dirty Signals Radio', artist: 'Bully Meow', from: '2026-11-13T16:00:00.000Z', to: '2026-11-13T23:00:00.000Z', baseWei: '100000000000000000', bonus: body.bonus, stage: 'before' }, offered: [], closed: [] } });
     if (body.action === 'finale-top10') return r.fulfill({ headers: cors, json: { ok: true, n: 2, title: 'Dirty Signals Radio', rows: [{}, {}], csv: CSV } });
     if (body.action === 'jackpot-paid') record = { ...record, status: 'paid', hash: body.hash, wall: NFC, paidAt: '2026-10-31T20:00:00.000Z' };
     if (body.action === 'jackpot-manual') record = { ...record, status: 'paid', manual: true, hashes: body.hashes, paidAt: '2026-11-02T14:00:00.000Z' };
@@ -166,24 +163,29 @@ test('week 1, paid by hand: no PAY ever, MARK PAID with its hashes, then the has
   await context.close();
 });
 
-test('FINALE: a closed finale downloads its top 10 as CSV; a week to come takes a game, its words on the prize and its X space', { skip: !CHROME }, async () => {
+test('LAUNCH THE WEEK: the form posts the game, the final\'s day, hour, length, prize, bonus and space after a confirm; a closed final downloads its top 10', { skip: !CHROME }, async () => {
   const { context, page, posts } = await open({ account: TREASURY, balance: ENOUGH });
-  const closed = page.locator('#finale-2');
+  const closed = page.locator('#final-2');
   await closed.waitFor();
-  assert.match(await closed.innerText(), /Week 2: Dirty Signals Radio[\s\S]*Fri 6 Nov[\s\S]*by Bully Meow[\s\S]*0\.1 ETH \+ 10 coffees · Top 10: a Bully Meow coffee NFT/i);
-  assert.equal(await closed.locator('select').count(), 0);
+  assert.match(await closed.innerText(), /Week 2: Dirty Signals Radio[\s\S]*by Bully Meow/i);
   const [file] = await Promise.all([page.waitForEvent('download'), closed.getByRole('button', { name: 'Download the top 10 (CSV)' }).click()]);
-  assert.equal(file.suggestedFilename(), 'finale-week-2-dirty-signals-radio-top10.csv');
+  assert.equal(file.suggestedFilename(), 'final-2-dirty-signals-radio-top10.csv');
   assert.equal(await readFile(await file.path() as string, 'utf8'), CSV);
   assert.deepEqual(posts.find((p) => p.action === 'finale-top10'), { action: 'finale-top10', week: 2, accessToken: 'session-1' });
-  assert.match(await page.locator('#finaleNote').innerText(), /Week 2: 2 lines downloaded/);
-  const next = page.locator('#finale-3');
-  await next.locator('select').selectOption(uuid(3));
-  await next.locator('input.extra').fill('10 coffees');
-  await next.locator('input.bonus').fill(COFFEES);
-  await next.locator('input.space').fill('https://x.com/i/spaces/1ABCdefGHIjk');
-  await next.getByRole('button', { name: 'Save' }).click();
-  await page.locator('#finaleNote', { hasText: 'Week 3 saved.' }).waitFor();
-  assert.deepEqual(posts.find((p) => p.action === 'finale-pick'), { action: 'finale-pick', week: 3, appId: uuid(3), extra: '10 coffees', bonus: COFFEES, space: 'https://x.com/i/spaces/1ABCdefGHIjk', accessToken: 'session-1' });
+  const form = page.locator('#launchForm');
+  await form.locator('select').selectOption(uuid(3));
+  await form.locator('input[name=date]').fill('2026-11-13');
+  await form.locator('input[name=bonus]').fill(COFFEES);
+  await form.locator('input[name=space]').fill('https://x.com/i/spaces/1ABCdefGHIjk');
+  let asked = '';
+  page.once('dialog', (d) => { asked = d.message(); void d.dismiss(); });
+  await form.getByRole('button', { name: 'LAUNCH THE WEEK' }).click();
+  assert.match(asked, /Launch Dirty Signals Radio by Bully Meow: final 2026-11-13 at 16:00 Lisbon for 7 h, 0\.1 ETH from NFC\?/);
+  assert.equal(posts.filter((p) => p.action === 'launch-new').length, 0, 'nothing sent without the confirm');
+  page.once('dialog', (d) => void d.accept());
+  await form.getByRole('button', { name: 'LAUNCH THE WEEK' }).click();
+  await page.locator('#launch-3').waitFor();
+  assert.deepEqual(posts.find((p) => p.action === 'launch-new'), { action: 'launch-new', appId: uuid(3), date: '2026-11-13', time: '16:00', hours: 7, prize: '0.1', bonus: COFFEES, space: 'https://x.com/i/spaces/1ABCdefGHIjk', accessToken: 'session-1' });
+  assert.match(await page.locator('#launch-3').innerText(), /Final 3: Dirty Signals Radio[\s\S]*Fri 13 Nov, 16:00 to 23:00 Lisbon · 0\.1 ETH from NFC/i);
   await context.close();
 });
