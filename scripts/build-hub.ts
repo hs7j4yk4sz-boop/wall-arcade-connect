@@ -156,7 +156,9 @@ const pageOf = (text: string): Uint8Array => strToU8(toDraft(text));
 const jsOf = (js: Uint8Array): Uint8Array => (PREVIEW ? strToU8(toDraft(new TextDecoder().decode(js))) : js);
 const LOAD_GATE = "var s = document.createElement('script'); s.type = 'module'; s.src = 'people-gate.js'; document.body.appendChild(s);";
 for (const [name, source] of [['hub/src.html', page], ['hub/people.html', peoplePage]] as const) if (!source.includes(LOAD_GATE)) throw new Error(`${name} loads people-gate.js as written`);
-const withGate = (text: string): string => (PREVIEW ? text.replace(LOAD_GATE, '/* the preview signs nobody in */') : text.replace("s.src = 'people-gate.js'", () => `s.src = 'people-gate.js${byContent(gateJs)}'`));
+// the preview signs nobody in; people.html?me=<panel> shows that panel's character as a signed-in holder's (DOWNLOAD MY SPRITE)
+const PREVIEW_ME = "/* the preview signs nobody in */ var me = /[?&]me=(\\d{1,3})(?:&|$)/.exec(location.search); if (me && typeof showMine === 'function') showMine([Number(me[1])]);";
+const withGate = (text: string): string => (PREVIEW ? text.replace(LOAD_GATE, () => PREVIEW_ME) : text.replace("s.src = 'people-gate.js'", () => `s.src = 'people-gate.js${byContent(gateJs)}'`));
 const home = PREVIEW ? withGate(page).replace('<title>', '<script src="./demo.js"></script>\n<title>') : withGate(page);
 if (PREVIEW) { assets['tag.js'] = strToU8('/* the preview sends no tag */\n'); assets['demo.js'] = new Uint8Array(await readFile(new URL('../hub/demo.js', import.meta.url))); }
 const archive = zipSync({ 'index.html': pageOf(home), 'builders.html': pageOf(builders), 'assets.html': pageOf(kitPage),

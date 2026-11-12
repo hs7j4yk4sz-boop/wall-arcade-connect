@@ -6,6 +6,12 @@
 //                               of the wall and panel, the others as guests under their Sprite Party name)
 //   GET /people/sprites/<id>.png  a mirrored sprite sheet (CORS *, immutable): games draw it on a canvas
 //   GET /people/sprites.zip     every sprite sheet and people.json, rebuilt when they change
+//   GET /people/download/<id>.gif | .png   one character to keep (people.html's DOWNLOAD): the walk towards us, 192 px,
+//                               transparent (cards/src/sprite-gif.ts), or the sheet; named NNN-NAME (panel on 3 digits and
+//                               the name of the wall), a guest guest-NAME; as an attachment
+//   GET /people/sprites-all.zip the admin's DOWNLOAD ALL SPRITES: each name of the wall with a character as NNN-NAME.png and
+//                               .gif, the guests in guests/, people-of-the-wall.csv (panel, name, X handle, wallet: what
+//                               people.json already says) and everyone walking together (people-of-the-wall-walking.gif)
 //   GET /people/refresh         reads the sources now (also every 5 minutes, netlify/functions/people-refresh.mts)
 //   POST /people/capture        { accessToken }: the player's SuperRare Connect session, checked with SuperRare as for
 //                               /api/submit. For a wallet that holds a name of the wall: { url, name, panel, expiresAt },
@@ -16,8 +22,9 @@
 //                               arcade's pages only (CORS: the hub and the games, cards/src/group.ts). The pages never
 //                               carry the link.
 import { zipSync, strToU8 } from 'fflate';
+import { frontFrames, groupGifOf, walkGif, walkGifOf } from './sprite-gif.js';
 import { TTL_SECONDS, captureLink, type CaptureSubject } from './capture-link.js';
-import { MANIFEST_URL, POSITIONS_URL, SPRITE_PARTY, buildPeople, isSpritePng, keyOf, validSprites, type Mirrored, type Person, type Position } from './people.js';
+import { MANIFEST_URL, POSITIONS_URL, SPRITE_PARTY, buildPeople, isSpritePng, keyOf, validSprites, type Character, type Mirrored, type Person, type Position } from './people.js';
 
 export interface PeopleStore {
   getText(key: string): Promise<string | null>;
@@ -59,7 +66,7 @@ export async function refresh(deps: PeopleDeps): Promise<{ sprites: number; mirr
   }
   const { people, unmatched, stats, all } = buildPeople(positions, sprites, deps.aliases, mirrored);
   const peopleJson = JSON.stringify(people);
-  const changed = mirroredNow > 0 || (await deps.store.getText('people.json')) !== peopleJson || !(await deps.store.getBytes('sprites.zip'));
+  const changed = mirroredNow > 0 || (await deps.store.getText('people.json')) !== peopleJson || !(await deps.store.getBytes('sprites.zip')) || !(await deps.store.getBytes('sprites-all.zip'));
   await deps.store.set('mirrored.json', JSON.stringify(mirrored));
   await deps.store.set('people.json', peopleJson);
   await deps.store.set('unmatched.json', JSON.stringify(unmatched));
@@ -69,6 +76,8 @@ export async function refresh(deps: PeopleDeps): Promise<{ sprites: number; mirr
     const files: Record<string, Uint8Array> = { 'people.json': strToU8(JSON.stringify(people, null, 1)) };
     for (const id of Object.keys(mirrored)) { const png = await deps.store.getBytes(`sprites/${id}.png`); if (png) files[`sprites/${id}.png`] = png; }
     await deps.store.set('sprites.zip', zipSync(files, { level: 6 }));
+    const all = await allSpritesZip(deps);                       // DOWNLOAD ALL SPRITES, ready before anyone asks
+    if (all) await deps.store.set('sprites-all.zip', all);
   }
   return { sprites: sprites.length, mirroredNow, withSprite: stats.withSprite, unmatched: unmatched.length };
 }
@@ -94,12 +103,75 @@ export async function handlePeople(request: Request, deps: PeopleDeps): Promise<
     return png ? new Response(png, { headers: { ...cors, 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=31536000, immutable' } })
       : new Response('not found', { status: 404, headers: cors });
   }
+  const download = /^\/people\/download\/([0-9a-f-]{36})\.(gif|png)$/.exec(path);
+  if (download) return downloadOne(deps, download[1] as string, download[2] as 'gif' | 'png');
+  if (path === '/people/sprites-all.zip') return downloadAll(deps);
   if (path === '/people/sprites.zip') {
     const zip = await deps.store.getBytes('sprites.zip');
     return zip ? new Response(zip, { headers: { ...cors, 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="people-of-the-wall-sprites.zip"', 'Cache-Control': 'public, max-age=300' } })
       : new Response('not ready', { status: 503, headers: cors });
   }
   return new Response('not found', { status: 404, headers: cors });
+}
+
+/** A file's name: NNN-NAME (the panel on 3 digits, the name of the wall), a guest guest-NAME; letters, digits, . and - only. */
+export function fileBase(name: string, panel: number | null): string {
+  const clean = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9.]+/g, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 60) || 'character';
+  return panel === null ? `guest-${clean}` : `${String(panel).padStart(3, '0')}-${clean}`;
+}
+const attachment = (bytes: Uint8Array, type: string, filename: string, cache: string): Response =>
+  new Response(bytes, { headers: { ...cors, 'Content-Type': type, 'Content-Disposition': `attachment; filename="${filename}"`, 'Cache-Control': cache, 'Netlify-CDN-Cache-Control': cache } });
+const readList = async <T>(deps: Pick<PeopleDeps, 'store'>, key: string): Promise<T[]> => { const list = JSON.parse((await deps.store.getText(key)) ?? '[]') as unknown; return Array.isArray(list) ? list as T[] : []; };
+
+/** GET /people/download/<id>.gif | .png: one character of people/all.json, named for its panel (or as a guest). */
+async function downloadOne(deps: PeopleDeps, id: string, kind: 'gif' | 'png'): Promise<Response> {
+  const character = (await readList<Character>(deps, 'all.json')).find((c) => c?.sprite?.id === id);
+  const png = character ? await deps.store.getBytes(`sprites/${id}.png`) : null;
+  if (!character || !png) return new Response('not found', { status: 404, headers: cors });
+  const name = fileBase(character.guest ? character.partyName : character.name, character.guest ? null : character.panel);
+  const cache = 'public, max-age=86400';
+  if (kind === 'png') return attachment(png, 'image/png', `${name}.png`, cache);
+  const gif = await walkGif(png);
+  return gif ? attachment(gif, 'image/gif', `${name}.gif`, cache) : new Response('not a sprite sheet', { status: 422, headers: cors });
+}
+
+const csvCell = (v: string): string => { const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v; return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe; };
+/** GET /people/sprites-all.zip: see the top of the file. Kept by the refresh when the people change (a draft, which keeps
+ *  nothing, makes it on the asking). */
+async function downloadAll(deps: PeopleDeps): Promise<Response> {
+  const zip = await deps.store.getBytes('sprites-all.zip') ?? await allSpritesZip(deps);
+  return zip ? attachment(zip, 'application/zip', 'people-of-the-wall-all-sprites.zip', 'public, max-age=300')
+    : new Response('not ready', { status: 503, headers: cors });
+}
+/** The zip of DOWNLOAD ALL SPRITES, from the store's people.json, all.json and sheets; null when no sheet can be read. */
+export async function allSpritesZip(deps: Pick<PeopleDeps, 'store'>): Promise<Uint8Array | null> {
+  const people = (await readList<Person>(deps, 'people.json')).filter((p) => p?.sprite).sort((a, b) => a.panel - b.panel);
+  const guests = (await readList<Character>(deps, 'all.json')).filter((c) => c?.guest && c.sprite);
+  // every sheet read at once, decoded once (its GIF and its place in the group come from the same frames)
+  const wanted = [...people.map((p) => ({ id: (p.sprite as NonNullable<Person['sprite']>).id, person: p as Person | null, guest: null as Character | null })),
+    ...guests.map((g) => ({ id: g.sprite.id, person: null, guest: g as Character | null }))].filter((w, i, all) => all.findIndex((o) => o.id === w.id) === i);
+  const read = await Promise.all(wanted.map(async (w) => {
+    const png = await deps.store.getBytes(`sprites/${w.id}.png`), frames = png ? await frontFrames(png) : null;
+    return png && frames ? { ...w, png, frames } : null;
+  }));
+  const files: Record<string, Uint8Array> = {}, group: Uint8ClampedArray[][] = [];
+  const rows = [['panel', 'name', 'x_handle', 'wallet']];
+  for (const r of read) {
+    if (!r) continue;
+    let base: string;
+    if (r.person) { base = fileBase(r.person.name, r.person.panel); rows.push([String(r.person.panel), r.person.name, r.person.handle ?? '', r.person.wallet ?? '']); }
+    else {
+      const name = (r.guest as Character).partyName;
+      base = `guests/${fileBase(name, null)}`;
+      for (let n = 2; files[`${base}.png`]; n++) base = `guests/${fileBase(name, null)}-${n}`;   // two guests, one name
+      rows.push(['', name, '', '']);
+    }
+    files[`${base}.png`] = r.png; files[`${base}.gif`] = walkGifOf(r.frames); group.push(r.frames);
+  }
+  if (!group.length) return null;
+  files['people-of-the-wall.csv'] = strToU8(`${rows.map((r) => r.map(csvCell).join(',')).join('\r\n')}\r\n`);
+  files['people-of-the-wall-walking.gif'] = groupGifOf(group) as Uint8Array;
+  return zipSync(files, { level: 1 });
 }
 
 /** POST /people/capture: a fresh capture link for the signed-in holder of a name of the wall (see the top of the file). */

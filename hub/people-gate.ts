@@ -22,14 +22,17 @@ const client = createSuperRareClient({ studioUrl: 'https://studio.superrare.com'
 const hasPeople = Boolean(document.getElementById('people'));
 const short = (a: string): string => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
-/** The name a capture would go to: the wallet's first name without a character, else its first (as the card service picks). */
-async function nameOf(wallet: string): Promise<Person | null> {
+/** The name a capture would go to (the wallet's first name without a character, else its first, as the card service picks),
+ *  and the panels of the wallet's names that have one (people.html's DOWNLOAD MY SPRITE). */
+async function nameOf(wallet: string): Promise<{ pick: Person | null; withSprite: number[] }> {
   const response = await fetch(`${CARDS}/people.json`);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const list = await response.json() as Person[];
   const mine = Array.isArray(list) ? list.filter((p) => p && p.wallet === wallet && typeof p.name === 'string') : [];
-  return mine.find((p) => !p.sprite) ?? mine[0] ?? null;
+  return { pick: mine.find((p) => !p.sprite) ?? mine[0] ?? null, withSprite: mine.filter((p) => p.sprite).map((p) => p.panel) };
 }
+/** people.html's own: draws the signed-in person's characters (an empty list hides them). */
+const showMine = (panels: number[]): void => { (window as unknown as { showMine?: (p: number[]) => void }).showMine?.(panels); };
 
 let shownFor: string | undefined | null = null;              // the wallet the section shows (undefined: signed out; null: to check)
 let signingIn = false;                                       // SIGN IN is running: its line stays until the session arrives
@@ -39,12 +42,13 @@ async function render(): Promise<void> {
   const wallet = client.auth.getSession()?.address.toLowerCase();
   if (!hasPeople || wallet === shownFor) return;
   shownFor = wallet;
-  inside.hidden = true; out.hidden = false;
+  inside.hidden = true; out.hidden = false; showMine([]);
   if (!wallet) { if (!signingIn) status.textContent = ''; return; }
   status.textContent = 'Checking your wallet…';
   try {
-    const person = await nameOf(wallet);
+    const { pick: person, withSprite } = await nameOf(wallet);
     if (client.auth.getSession()?.address.toLowerCase() !== wallet) return;
+    showMine(withSprite);
     if (!person) { status.textContent = `${short(wallet)} holds no name of the wall.`; return; }
     myName.textContent = person.name;
     hint.textContent = `Your character goes on ${person.name}. If Sprite Party asks for a Player name, type ${person.name}.`;

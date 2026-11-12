@@ -261,6 +261,16 @@ matches none stays out of people.json. The card service mirrors each sheet and m
 The hub's `assets.html`, THE WALL KIT, gathers what an artist can use: people.json, the sprites, the names, the palette,
 the fonts, the dragon, and a 20-line example that walks a sprite on a canvas (`hub/kit/walk-a-sprite.html`).
 
+## The sprites to keep
+
+`people.html`: DOWNLOAD under each character gives the GIF (walking towards us, 192 px, transparent) or the PNG sheet, named
+`NNN-NAME` (panel on 3 digits, the name of the wall; a guest `guest-NAME`): `GET /people/download/<id>.gif|.png` on the card
+service. A signed-in holder sees their own first, DOWNLOAD MY SPRITE. The admin page's DOWNLOAD ALL SPRITES serves
+`/people/sprites-all.zip`: each name's PNG and GIF, the guests in `guests/`, `people-of-the-wall.csv` (panel, name, X
+handle, wallet, as `people.json` already says) and `people-of-the-wall-walking.gif`, everyone walking in step. The GIFs are
+made by `cards/src/gif.ts` and `cards/src/sprite-gif.ts` (no dependency); the zip is rebuilt by the 5-minute refresh when a
+character changes. The preview: `people.html?me=<panel>` shows that panel's character as a signed-in holder's.
+
 ## The cycle (hub v5, after week 2)
 
 Every game of the arcade is free; only the FINAL is paid. John starts each week by hand in the admin page, LAUNCH THE WEEK:

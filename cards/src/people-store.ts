@@ -10,3 +10,9 @@ export function peopleStore(): PeopleStore {
     set: async (key, value) => { await store.set(key, typeof value === 'string' ? value : (value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength) as ArrayBuffer)); },
   };
 }
+
+/** A Netlify draft's (cards/scripts/deploy-draft.sh): the same blobs, read only. */
+export function draftPeopleStore(): PeopleStore {
+  const store = peopleStore();
+  return { getText: store.getText, getBytes: store.getBytes, set: async () => { throw new Error('a draft writes nothing'); } };
+}

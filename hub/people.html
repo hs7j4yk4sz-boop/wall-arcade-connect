@@ -47,7 +47,17 @@ p,h1,h2,h3{margin:0}
 .who .nm{font:400 14px/1.1 var(--dot);color:var(--blue);overflow-wrap:anywhere}
 .who .pn{font:500 11px/1 var(--mono);letter-spacing:.14em;color:var(--grey)}
 .who .pn.guest{letter-spacing:.06em;font-style:italic}
-@media (prefers-reduced-motion:reduce){.who .walk{animation:none}}
+.who .dl{margin-top:4px;padding:6px 8px;border:2px solid var(--blue);background:var(--paper);color:var(--blue);font:500 11px/1 var(--mono);letter-spacing:.14em;cursor:pointer}
+.who .dl:hover,.who .dl[aria-expanded="true"]{background:var(--blue);color:var(--paper)}
+.who .files{font:500 12px/1.6 var(--mono);letter-spacing:.1em}
+.mine{display:flex;flex-direction:column;gap:16px;margin-top:24px;padding:16px;border:2px solid var(--blue);width:100%}
+.mine .one{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.mine .walk{width:144px;height:144px;background-repeat:no-repeat;background-size:576px 576px;background-position:0 -288px;image-rendering:pixelated;animation:walkbig .52s steps(4) infinite}
+@keyframes walkbig{from{background-position-x:0}to{background-position-x:-576px}}
+.mine .nm{font:400 22px/1.1 var(--dot);color:var(--blue);overflow-wrap:anywhere}
+.mine .acts{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.mine .btn{font-size:20px;padding:10px 20px}
+@media (prefers-reduced-motion:reduce){.who .walk,.mine .walk{animation:none}}
 @media (min-width:980px){ .people .two{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)} }
 footer{padding:28px var(--padx);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font:500 12px/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--grey);max-width:1280px;margin:0 auto;border-top:2px solid var(--blue)}
 footer a{text-decoration:none}
@@ -72,6 +82,7 @@ footer .stamp{border:2px solid var(--blue);color:var(--blue);padding:6px 10px}
         </div>
         <p class="lbl status" id="gateStatus" aria-live="polite"></p>
       </div>
+      <div class="mine" id="mine" hidden></div>
       <div class="sprites" id="sprites"></div>
     </div>
     <div class="scene"><iframe src="https://www.spriteparty.com/p/sp_Fr4EW5t7XNjm0E_q/composition" title="People of the wall, walking" loading="lazy" allow="fullscreen"></iframe></div>
@@ -89,7 +100,11 @@ footer .stamp{border:2px solid var(--blue);color:var(--blue);padding:6px 10px}
 <script>
 /* the people of the wall: the card service's people/all.json (every sprite of the Sprite Party event, newest first: one matched
    to a name of the wall with that name and its panel, any other as a guest under its Sprite Party name); a sprite sheet is
-   4 × 4 frames of 48 px, row 2 faces us, 4 steps of 130 ms */
+   4 × 4 frames of 48 px, row 2 faces us, 4 steps of 130 ms. DOWNLOAD under each: the walk towards us as a GIF (192 px,
+   transparent) or the sheet as a PNG, named NNN-NAME by the card service (cards/src/people-service.ts). A person signed in
+   (people-gate.js) gets their own first: showMine(their panels). */
+var CARDS = 'https://wall-arcade-cards.netlify.app', characters = null, minePanels = null;
+function dlUrl(c, kind) { return CARDS + '/people/download/' + c.sprite.id + '.' + kind; }
 function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 try {
   fetch('https://wall-arcade-cards.netlify.app/people/all.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (all) {
@@ -98,12 +113,35 @@ try {
     document.getElementById('peopleAll').textContent = shown.length;
     document.getElementById('peopleNoun').textContent = shown.length === 1 ? 'character' : 'characters';
     document.getElementById('peopleOn').textContent = shown.filter(function (c) { return !c.guest; }).length;
-    document.getElementById('sprites').innerHTML = shown.map(function (c) {
+    document.getElementById('sprites').innerHTML = shown.map(function (c, i) {
       return '<div class="who"><div class="walk" style="background-image:url(' + c.sprite.url + ')" role="img" aria-label="' + esc(c.name) + '"></div>' +
-        '<span class="nm">' + esc(c.name) + '</span>' + (c.guest ? '<span class="pn guest">guest</span>' : '<span class="pn">#' + esc(c.panel) + '</span>') + '</div>';
+        '<span class="nm">' + esc(c.name) + '</span>' + (c.guest ? '<span class="pn guest">guest</span>' : '<span class="pn">#' + esc(c.panel) + '</span>') +
+        '<button class="dl" type="button" aria-expanded="false" aria-controls="dl' + i + '">DOWNLOAD</button>' +
+        '<span class="files" id="dl' + i + '" hidden><a href="' + dlUrl(c, 'gif') + '" download>GIF</a> · <a href="' + dlUrl(c, 'png') + '" download>PNG</a></span></div>';
     }).join('');
+    characters = shown;
+    drawMine();
   }).catch(function () {});
+  document.getElementById('sprites').addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('button.dl');
+    if (!b) return;
+    var open = b.getAttribute('aria-expanded') !== 'true', files = document.getElementById(b.getAttribute('aria-controls'));
+    b.setAttribute('aria-expanded', String(open)); files.hidden = !open;
+  });
 } catch (e) {}
+/* the signed-in person's characters, newest sheet of each of their panels, with DOWNLOAD MY SPRITE (the GIF) and the PNG */
+function showMine(panels) { minePanels = panels; drawMine(); }
+function drawMine() {
+  var box = document.getElementById('mine');
+  if (!characters || !minePanels) return;
+  var mine = minePanels.map(function (p) { return characters.filter(function (c) { return !c.guest && c.panel === p; })[0]; }).filter(Boolean);
+  box.hidden = !mine.length;
+  box.innerHTML = '<p class="lbl">Your character' + (mine.length === 1 ? '' : 's') + '</p>' + mine.map(function (c) {
+    return '<div class="one"><div class="walk" style="background-image:url(' + c.sprite.url + ')" role="img" aria-label="' + esc(c.name) + '"></div>' +
+      '<div class="acts"><span class="nm">' + esc(c.name) + ' · #' + esc(c.panel) + '</span><a class="btn" href="' + dlUrl(c, 'gif') + '" download>DOWNLOAD MY SPRITE</a>' +
+      '<a href="' + dlUrl(c, 'png') + '" download>The sheet (PNG) →</a></div></div>';
+  }).join('');
+}
 /* the PEOPLE gate (people-gate.js, with the Connect SDK) */
 (function () { var s = document.createElement('script'); s.type = 'module'; s.src = 'people-gate.js'; document.body.appendChild(s); })();
 </script>

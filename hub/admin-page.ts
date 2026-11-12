@@ -181,14 +181,15 @@ const jackpot = mountJackpot({ call: call as Parameters<typeof mountJackpot>[0][
 const launch = mountLaunch({ call: call as Parameters<typeof mountLaunch>[0]['call'], el });
 
 async function render(): Promise<void> {
-  if (!client.auth.getSession() && !demo) { $('board').hidden = true; $('addOpen').hidden = true; $('addBox').hidden = true; $('jackpotBox').hidden = true; $('launchBox').hidden = true; return; }
+  if (!client.auth.getSession() && !demo) { $('board').hidden = true; $('addOpen').hidden = true; $('addBox').hidden = true; $('jackpotBox').hidden = true; $('launchBox').hidden = true; $('spritesBox').hidden = true; return; }
   status.textContent = 'Checking your wallet…';
   try {
     const { code, data } = await call({ action: 'whoami' });
-    if (code === 403) { status.textContent = `Not an admin wallet${data.wallet ? ` (${data.wallet})` : ''}.`; $('board').hidden = true; $('addOpen').hidden = true; $('addBox').hidden = true; $('jackpotBox').hidden = true; $('launchBox').hidden = true; return; }
+    if (code === 403) { status.textContent = `Not an admin wallet${data.wallet ? ` (${data.wallet})` : ''}.`; $('board').hidden = true; $('addOpen').hidden = true; $('addBox').hidden = true; $('jackpotBox').hidden = true; $('launchBox').hidden = true; $('spritesBox').hidden = true; return; }
     if (code === 401) { status.textContent = 'Sign in again.'; return; }
     if (code !== 200 || !data.games) throw new Error(`HTTP ${code}`);
     games = data.games; draw(); status.textContent = `Signed in as ${data.wallet}.`;
+    $('spritesBox').hidden = false;
     await Promise.all([launch.load(), jackpot.load()]);
   } catch { status.textContent = 'The card service did not answer. Try again.'; }
 }
