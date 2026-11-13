@@ -109,7 +109,13 @@ function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&
 try {
   fetch('https://wall-arcade-cards.netlify.app/people/all.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (all) {
     if (!Array.isArray(all)) return;
-    var shown = all.filter(function (c) { return c && c.sprite && /^https:\/\/wall-arcade-cards\.netlify\.app\/people\/sprites\/[0-9a-f-]{36}\.png$/.test(c.sprite.url); });
+    var panels = {};                                   // newest first: a name of the wall shows its latest character only
+    var shown = all.filter(function (c) {
+      if (!c || !c.sprite || !/^https:\/\/wall-arcade-cards\.netlify\.app\/people\/sprites\/[0-9a-f-]{36}\.png$/.test(c.sprite.url)) return false;
+      if (c.guest) return true;
+      if (panels[c.panel]) return false;
+      return (panels[c.panel] = true);
+    });
     document.getElementById('peopleAll').textContent = shown.length;
     document.getElementById('peopleNoun').textContent = shown.length === 1 ? 'character' : 'characters';
     document.getElementById('peopleOn').textContent = shown.filter(function (c) { return !c.guest; }).length;
