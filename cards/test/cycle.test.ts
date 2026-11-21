@@ -183,3 +183,18 @@ test('earnings: the final so far, its plays, prize, the artist\'s and NFC\'s 25%
   const d = await (await handleEarnings(deps)).json() as EarningsDoc;
   assert.deepEqual([d.final?.n, d.final?.plays, d.final?.carried, d.final?.carriedEth, d.final?.prizeEth, d.final?.artistEth, d.final?.nfcEth, d.final?.winners.length, d.final?.closed], [3, 46, 11, '0.0011', '0.1034', '0.00115', '0.00115', 5, false]);
 });
+
+test('weeks 3 and 4 kept by the old service, never paid: the first final takes the next free number, carries from week 2\'s close, and PAY lists only it', async () => {
+  const deps = stand(Date.parse('2026-11-08T12:00:00Z'));
+  const v4 = (n: number): string => JSON.stringify({ plan: { n, from: 'x', to: 'x', credits: 10, totalWei: '1000000000000000', games: [], lines: [], wallWei: '0', sendWei: '1000000000000000', heldWei: '0', held: [] }, status: 'due', computedAt: 'x' });
+  deps.map.set('week-3.json', v4(3)); deps.map.set('week-4.json', v4(4));
+  const r = await launch(deps);
+  assert.equal(r.body.launch?.n, 5);
+  deps.at(Date.parse('2026-11-13T18:00:00Z'));
+  assert.deepEqual([(await live(deps)).final?.n, (await live(deps)).final?.carried], [5, 11], 'the carried plays from the close of week 2, as for a final 3');
+  deps.at(Date.parse('2026-11-14T10:00:00Z'));
+  const weeks = (await adminJackpot(deps, { action: 'jackpot' }, 'admin') as { body: { weeks: { plan?: { n: number; finale?: unknown } }[] } }).body.weeks;
+  assert.deepEqual(weeks.filter((w) => w.plan && w.plan.n > 2).map((w) => [w.plan?.n, Boolean(w.plan?.finale)]), [[5, true]], 'weeks 3 and 4 are not offered to PAY');
+  assert.equal(JSON.parse(deps.map.get('week-3.json') as string).status, 'due', 'nothing written over them');
+  assert.equal((await adminJackpot(deps, { action: 'jackpot-recompute', week: 3 }, 'admin')).status, 400);
+});

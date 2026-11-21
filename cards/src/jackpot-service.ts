@@ -95,6 +95,13 @@ async function lastLaunch(deps: JackpotDeps): Promise<Launch | null> {
   const n = Number(await deps.store.getText('launch-last.json')) || 0;
   return n > LEGACY_LAST ? readLaunch(deps, n) : null;
 }
+/** The number of the next final: after week 2 and the last launch, and past any week the old model kept on its own (the v4
+ *  service kept weeks 3 and 4 as week-<n>.json, never paid: their plays are carried), so a final never reads another's record. */
+async function nextNumber(deps: JackpotDeps): Promise<number> {
+  let n = Math.max(LEGACY_LAST, Number(await deps.store.getText('launch-last.json')) || 0) + 1;
+  while (await readWeek(deps, n)) n++;
+  return n;
+}
 async function allLaunches(deps: JackpotDeps): Promise<Launch[]> {
   const last = Number(await deps.store.getText('launch-last.json')) || 0, out: Launch[] = [];
   for (let n = LEGACY_LAST + 1; n <= last; n++) { const l = await readLaunch(deps, n); if (l) out.push(l); }
@@ -252,7 +259,7 @@ async function adminLaunch(deps: JackpotDeps, body: Record<string, unknown>, adm
   const on = launch && Date.parse(launch.to) > now ? launch : null;
   if (body.action === 'launch-new') {
     if (on) return { status: 409, body: { error: `Final ${on.n}, ${on.title}, is on until ${on.to}: one at a time.` } };
-    const made = launchOf(body, games, Math.max(LEGACY_LAST, Number(await deps.store.getText('launch-last.json')) || 0) + 1, now, admin);
+    const made = launchOf(body, games, await nextNumber(deps), now, admin);
     if ('error' in made) return { status: 400, body: made };
     await deps.store.set(launchKey(made.n), JSON.stringify(made));
     await deps.store.set('launch-last.json', String(made.n));
@@ -275,7 +282,7 @@ async function adminLaunch(deps: JackpotDeps, body: Record<string, unknown>, adm
   }
   const closed = [...(await legacyFinalRows(deps)), ...(await allLaunches(deps)).filter((l) => Date.parse(l.to) <= now).map((l) => ({ n: l.n, title: l.title, artist: l.artist, to: l.to }))].reverse();
   // no final on: the paid plays already waiting for the next one (null when the report cannot be read, or in a draft)
-  const next = Math.max(LEGACY_LAST, Number(await deps.store.getText('launch-last.json')) || 0) + 1;
+  const next = await nextNumber(deps);
   const waiting = launch && Date.parse(launch.to) > now ? null : await sinceOf(deps, next).then((since) => spentSince(deps, since, now)).catch(() => null);
   return { status: 200, body: { ok: true, launch: launch ? { ...launch, stage: stageOf(now, launch) } : null, waiting, offered: games.filter((g) => g.status === 'live').map((g) => ({ appId: g.appId, title: g.title, artist: g.artist.name || 'no artist yet' })), closed } };
 }
