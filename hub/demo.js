@@ -16,9 +16,9 @@
     var friday = new Date(start), f;
     friday.setDate(friday.getDate() + ((5 - friday.getDay() + 7) % 7 || 7)); friday.setUTCHours(16, 0, 0, 0);
     var NFA = { slug: 'not-fungible-avatars', title: 'Not Fungible Avatars', artist: 'K4NCUN0', origin: 'https://9c9ew745.srstudio.dev' };
-    if (stage === 'before') f = { from: iso(friday), to: iso(friday.getTime() + 168 * HOUR) };
-    else if (stage === 'live') f = { from: iso(start - 30 * HOUR), to: iso(start + 138 * HOUR) };
-    else f = { from: iso(start - 200 * HOUR), to: iso(start - 32 * HOUR) };
+    if (stage === 'before') f = { from: iso(friday), to: iso(friday.getTime() + (27 * 24 + 7) * HOUR) };    // Friday 16:00 to the Thursday four weeks on, 23:00
+    else if (stage === 'live') f = { from: iso(start - 30 * HOUR), to: '2026-12-24T23:00:00.000Z' };
+    else f = { from: '2026-11-27T16:00:00.000Z', to: '2026-12-24T23:00:00.000Z' };               // as it will look once NFA's mint is over
     f.mode = 'mint'; f.n = 5; f.game = NFA; f.bonus = null; f.space = SPACE; f.winEth = null; f.plays = 0; f.carried = 0; f.top = []; f.paid = false; f.minted = stage === 'before' ? 0 : minted;
     return { updatedAt: iso(Date.now()), stage: stage === 'transition' ? 'after' : stage, final: f, last: null, welcomeLeft: 71 };
   }

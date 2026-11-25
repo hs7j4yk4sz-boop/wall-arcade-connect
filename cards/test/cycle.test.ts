@@ -204,10 +204,14 @@ test('MINT: a week of one game (no prize, no top 5, no PAY), its counter read on
   const NFA = '0x' + 'ab'.repeat(20), calls: unknown[] = [];
   let supply = 42;
   const mint = { ...deps, mintContract: NFA, rpc: async (method: string, params: unknown[]) => { calls.push([method, params]); return `0x${supply.toString(16)}`; } };
-  const r = await launch(mint, { ...FORM, mode: 'mint', prize: 'ignored', hours: undefined, date: '2026-11-13', time: '16:00' });
+  for (const [end, why] of [[{}, /The end: a date and a time/], [{ endDate: '2026-11-13', endTime: '16:30' }, /1 hour to 60 days/], [{ endDate: '2027-02-01', endTime: '23:00' }, /1 hour to 60 days/]] as const) {
+    assert.match((await launch(stand(Date.parse('2026-11-08T12:00:00Z')), { ...FORM, mode: 'mint', ...end })).body.error ?? '', why);
+  }
+  const dec = await launch(stand(Date.parse('2026-11-25T12:00:00Z')), { ...FORM, mode: 'mint', date: '2026-11-27', time: '16:00', endDate: '2026-12-24', endTime: '23:00' });
+  assert.deepEqual([dec.body.launch?.from, dec.body.launch?.to], ['2026-11-27T16:00:00.000Z', '2026-12-24T23:00:00.000Z'], 'NFA: Friday 27 November 16:00 to Thursday 24 December 23:00, Lisbon');
+  const r = await launch(mint, { ...FORM, mode: 'mint', prize: 'ignored', hours: 999, date: '2026-11-13', time: '16:00', endDate: '2026-11-20', endTime: '16:00' });
   assert.equal(r.status, 200);
-  assert.deepEqual([r.body.launch?.mode, r.body.launch?.n, r.body.launch?.baseWei, r.body.launch?.to], ['mint', 3, '0', '2026-11-20T16:00:00.000Z'], 'seven days by default, no prize');
-  assert.match((await launch(stand(0), { ...FORM, mode: 'mint', hours: 400 })).body.error ?? '', /1 to 336 hours/);
+  assert.deepEqual([r.body.launch?.mode, r.body.launch?.n, r.body.launch?.baseWei, r.body.launch?.to], ['mint', 3, '0', '2026-11-20T16:00:00.000Z'], 'the end picked, no prize, no hours');
   const before = await live(mint);
   assert.deepEqual([before.stage, before.final?.mode, before.final?.winEth, before.final?.minted, before.final?.top.length], ['before', 'mint', null, 42, 0]);
   assert.ok(!/"winEth":"/.test(JSON.stringify(before)), 'no ETH amount anywhere');

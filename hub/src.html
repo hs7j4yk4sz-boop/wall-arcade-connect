@@ -259,6 +259,8 @@ function topRows(top, amounts) {
    the avatars minted (the contract's totalSupply, hidden while unknown), PLAY · 1 CREDIT and "1 run = 1 avatar" */
 function isMintWeek(d) { return Boolean(d && d.final && d.final.mode === 'mint'); }
 function mintedText(n) { return Number(n).toLocaleString('en-US'); }
+/** "Dec 24": the mint's last day, Lisbon's (the same for every visitor) */
+function untilText(t) { return 'Until ' + new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'Europe/Lisbon' }); }
 function drawWeek(d) {
   var f = d.final, g = gameOf(f), on = d.stage === 'live', title = String(g.title).toUpperCase(), mint = isMintWeek(d);
   var box = document.getElementById('top');
@@ -288,7 +290,7 @@ function drawLast(d) {
   show('last', true);
   ['lLabel', 'lGame', 'lBy', 'lTop', 'lPaid'].forEach(function (id) { show(id, Boolean(f)); });
   if (!f) return;
-  plainText('lLabel', mint ? 'Last week' : 'The last final');
+  plainText('lLabel', mint ? 'Minted ' + untilText(f.to).toLowerCase() : 'The last final');
   plainText('lGame', f.game.title);
   if (mint) {                                                   // the mint week over: the avatars minted, no winners, nothing paid
     plainText('lBy', 'a game by ' + f.game.artist);
@@ -323,8 +325,9 @@ function loadLive() {
 function tick() {
   if (!live || !live.final || (live.stage !== 'before' && live.stage !== 'live')) return;
   var f = live.final, now = Date.now(), when = document.getElementById('wWhen');
-  if (live.stage === 'live') when.innerHTML = 'Ends in <b>' + clock(Math.max(0, Date.parse(f.to) - now)) + '</b>';
-  else if (isMintWeek(live)) when.innerHTML = 'Starts in <b>' + clock(Math.max(0, Date.parse(f.from) - now)) + '</b><small>' + esc(localTime(f.from)) + '</small>';
+  if (live.stage === 'live' && isMintWeek(live)) when.innerHTML = '<b>' + esc(untilText(f.to)) + '</b>';                 // a mint of weeks: its last day
+  else if (live.stage === 'live') when.innerHTML = 'Ends in <b>' + clock(Math.max(0, Date.parse(f.to) - now)) + '</b>';
+  else if (isMintWeek(live)) when.innerHTML = 'Starts in <b>' + clock(Math.max(0, Date.parse(f.from) - now)) + '</b><small>' + esc(localTime(f.from)) + ' · ' + esc(untilText(f.to)) + '</small>';
   else when.innerHTML = 'The final starts in <b>' + clock(Math.max(0, Date.parse(f.from) - now)) + '</b><small>' + esc(localTime(f.from)) + '</small>';
   // a stage's end: the next reading says what comes next
   if ((live.stage === 'live' && now >= Date.parse(f.to)) || (live.stage === 'before' && now >= Date.parse(f.from))) { live = null; loadLive(); }

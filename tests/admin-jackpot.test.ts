@@ -176,14 +176,15 @@ test('LAUNCH THE WEEK: the form posts the game, the final\'s day, hour, length, 
   await form.locator('select').selectOption(uuid(3));
   // MINT first: the prize leaves, the length becomes a week; then back to FINAL for the launch below
   await form.locator('input[name=mode][value=mint]').check();
-  assert.deepEqual([await form.locator('input[name=prize]').isVisible(), await form.locator('input[name=hours]').inputValue(), await form.locator('input[name=hours]').getAttribute('max')], [false, '168', '336']);
+  assert.deepEqual([await form.locator('input[name=prize]').isVisible(), await form.locator('input[name=hours]').isVisible(), await form.locator('input[name=endDate]').isVisible(), await form.locator('input[name=endTime]').inputValue()], [false, false, true, '23:00']);
+  await form.locator('input[name=endDate]').fill('2026-12-24');
   assert.equal(await form.locator('#launchWaiting').isVisible(), false, 'no "this final\'s prize" line for a mint week');
   let mintAsked = '';
   page.once('dialog', (d) => { mintAsked = d.message(); void d.dismiss(); });
   await form.getByRole('button', { name: 'LAUNCH THE WEEK' }).click();
-  assert.match(mintAsked, /Launch a MINT week of Dirty Signals Radio by Bully Meow: from .* Lisbon for 168 h, no prize, no PAY\?/);
+  assert.match(mintAsked, /Launch a MINT of Dirty Signals Radio by Bully Meow: from .* at 16:00 until 2026-12-24 at 23:00 Lisbon, no prize, no PAY\?/);
   await form.locator('input[name=mode][value=final]').check();
-  assert.deepEqual([await form.locator('input[name=prize]').isVisible(), await form.locator('input[name=hours]').inputValue()], [true, '7']);
+  assert.deepEqual([await form.locator('input[name=prize]').isVisible(), await form.locator('input[name=hours]').inputValue(), await form.locator('input[name=endDate]').isVisible()], [true, '7', false]);
   await form.locator('input[name=date]').fill('2026-11-13');
   await form.locator('input[name=bonus]').fill(COFFEES);
   await form.locator('input[name=space]').fill('https://x.com/i/spaces/1ABCdefGHIjk');

@@ -45,26 +45,29 @@ export function mountLaunch({ call, el }: Mount): { load(): Promise<void> } {
       const input = el('input', { type: 'radio', name: 'mode', value, ...(checked ? { checked: '' } : {}) }), l = el('label', { class: 'mode' });
       l.append(input, document.createTextNode(` ${label}`)); modes.append(l); return input;
     };
-    const asFinal = radio('final', 'Final: a prize, the top 5, PAY', true), asMint = radio('mint', 'Mint: a week of a mint game, no prize', false);
+    const asFinal = radio('final', 'Final: a prize, the top 5, PAY', true), asMint = radio('mint', 'Mint: a mint game until the end you pick, no prize', false);
     const bonus = el('input', { name: 'bonus', maxlength: '120', placeholder: '+ a coffee NFT for the top 10', autocomplete: 'off' });
     const space = el('input', { name: 'space', maxlength: '200', placeholder: 'https://x.com/i/spaces/…', autocomplete: 'off' });
     const go = el('button', { class: 'btn blue big', type: 'submit' }, 'LAUNCH THE WEEK');
     const dayLabel = field('Final: day', date), timeLabel = field('Final: start, Lisbon time', time), hoursLabel = field('Final: hours', hours), prizeLabel = field('NFC\'s prize, ETH', prize);
+    // a mint runs until the day and hour picked (Lisbon), not a number of hours
+    const endDate = el('input', { type: 'date', name: 'endDate' }), endTime = el('input', { type: 'time', name: 'endTime', value: '23:00' });
+    const endDayLabel = field('Mint: last day', endDate), endTimeLabel = field('Mint: end, Lisbon time', endTime);
+    endDayLabel.hidden = true; endTimeLabel.hidden = true;
     const finalMeta = 'Nothing shows on the hub before this click. During the final a play of its game costs 1 credit: half of it to the prize, 25% to the artist, 25% to NFC. Every other paid play since the last final adds its whole credit to the prize.';
-    const mintMeta = 'Nothing shows on the hub before this click. A mint week: every run costs 1 credit and gives an avatar to mint (1 wei + gas, in the game). No prize, no top 5, no PAY: every paid play goes to the next final\'s prize. The hub counts the avatars minted when NFA_CONTRACT is set.';
+    const mintMeta = 'Nothing shows on the hub before this click. A mint, from its start to its end (the hub says "Until Dec 24"): every run costs 1 credit and gives an avatar to mint (1 wei + gas, in the game). No prize, no top 5, no PAY: every paid play goes to the next final\'s prize. The hub counts the avatars minted when NFA_CONTRACT is set.';
     const meta = el('p', { class: 'meta' }, finalMeta);
     const setMode = (): void => {
       const mint = asMint.checked;
-      (dayLabel.firstChild as Text).textContent = mint ? 'Week: first day' : 'Final: day';
-      (timeLabel.firstChild as Text).textContent = mint ? 'Week: start, Lisbon time' : 'Final: start, Lisbon time';
-      (hoursLabel.firstChild as Text).textContent = mint ? 'Week: hours (168 = 7 days)' : 'Final: hours';
-      hours.max = mint ? '336' : '48'; hours.value = mint ? '168' : '7';
+      (dayLabel.firstChild as Text).textContent = mint ? 'Mint: first day' : 'Final: day';
+      (timeLabel.firstChild as Text).textContent = mint ? 'Mint: start, Lisbon time' : 'Final: start, Lisbon time';
+      hoursLabel.hidden = mint; endDayLabel.hidden = !mint; endTimeLabel.hidden = !mint;
       prizeLabel.hidden = mint; meta.textContent = mint ? mintMeta : finalMeta;
       const waitingLine = card.querySelector<HTMLElement>('#launchWaiting');
       if (waitingLine) waitingLine.hidden = mint;               // those plays go to a final, not to a mint week
     };
     asFinal.addEventListener('change', setMode); asMint.addEventListener('change', setMode);
-    card.append(el('h3', {}, 'Launch the week'), modes, field('The game', game), dayLabel, timeLabel, hoursLabel,
+    card.append(el('h3', {}, 'Launch the week'), modes, field('The game', game), dayLabel, timeLabel, hoursLabel, endDayLabel, endTimeLabel,
       prizeLabel, field('Bonus line (optional)', bonus), field('X space (optional, can wait)', space), meta, go);
     if (waiting !== null) card.insertBefore(el('p', { class: 'meta', id: 'launchWaiting' }, `Paid plays since the last final: ${waiting}, +${(waiting / 1e4).toFixed(4).replace(/0+$/, '').replace(/\.$/, '')} ETH on this final's prize.`), go);
     card.addEventListener('submit', async (e) => {
@@ -72,10 +75,11 @@ export function mountLaunch({ call, el }: Mount): { load(): Promise<void> } {
       const picked = offered.find((g) => g.appId === game.value);
       if (!picked) { say('Pick the game.', true); return; }
       const mint = asMint.checked;
-      if (!confirm(mint ? `Launch a MINT week of ${picked.title} by ${picked.artist}: from ${date.value} at ${time.value} Lisbon for ${hours.value} h, no prize, no PAY? The hub shows it at once.`
+      if (mint && !endDate.value) { say('Pick the last day of the mint.', true); return; }
+      if (!confirm(mint ? `Launch a MINT of ${picked.title} by ${picked.artist}: from ${date.value} at ${time.value} until ${endDate.value} at ${endTime.value} Lisbon, no prize, no PAY? The hub shows it at once.`
         : `Launch ${picked.title} by ${picked.artist}: final ${date.value} at ${time.value} Lisbon for ${hours.value} h, ${prize.value} ETH from NFC? The hub shows it at once.`)) return;
       go.disabled = true;
-      await apply({ action: 'launch-new', mode: mint ? 'mint' : 'final', appId: game.value, date: date.value, time: time.value, hours: Number(hours.value), ...(mint ? {} : { prize: prize.value }), bonus: bonus.value, space: space.value }, `${picked.title} is launched.`);
+      await apply({ action: 'launch-new', mode: mint ? 'mint' : 'final', appId: game.value, date: date.value, time: time.value, ...(mint ? { endDate: endDate.value, endTime: endTime.value } : { hours: Number(hours.value), prize: prize.value }), bonus: bonus.value, space: space.value }, `${picked.title} is launched.`);
       go.disabled = false;
     });
     return card;
@@ -84,7 +88,7 @@ export function mountLaunch({ call, el }: Mount): { load(): Promise<void> } {
   function current(l: Launch): HTMLElement {
     const card = el('div', { class: 'week', id: `launch-${l.n}` });
     const mint = l.mode === 'mint';
-    card.append(el('h3', {}, `${mint ? 'Mint week' : 'Final'} ${l.n}: ${l.title}`), el('p', { class: 'meta' }, `by ${l.artist} · ${when(l)} · ${mint ? 'no prize, its plays go to the next final' : `${eth(l.baseWei)} ETH from NFC`} · ${l.stage === 'live' ? 'LIVE NOW' : `on the hub, before its ${mint ? 'start' : 'final'}`}`));
+    card.append(el('h3', {}, `${mint ? 'Mint' : 'Final'} ${l.n}: ${l.title}`), el('p', { class: 'meta' }, `by ${l.artist} · ${when(l)} · ${mint ? 'no prize, its plays go to the next final' : `${eth(l.baseWei)} ETH from NFC`} · ${l.stage === 'live' ? 'LIVE NOW' : `on the hub, before its ${mint ? 'start' : 'final'}`}`));
     const bonus = el('input', { maxlength: '120', value: l.bonus ?? '', class: 'bonus', autocomplete: 'off' }), space = el('input', { maxlength: '200', value: l.space ?? '', placeholder: 'https://x.com/i/spaces/…', class: 'space', autocomplete: 'off' });
     const acts = el('div', { class: 'acts' });
     acts.append(button('Save', () => void apply({ action: 'launch-edit', n: l.n, bonus: bonus.value, space: space.value }, `Final ${l.n} saved.`)));
@@ -96,7 +100,7 @@ export function mountLaunch({ call, el }: Mount): { load(): Promise<void> } {
   function closed(c: Closed): HTMLElement {
     const card = el('div', { class: 'week', id: `final-${c.n}` });
     if (c.mode === 'mint') {                                   // a mint week: no board, nothing to download
-      card.append(el('h3', {}, `Mint week ${c.n}: ${c.title}`), el('p', { class: 'meta' }, `by ${c.artist} · closed ${lisbon(c.to, { dateStyle: 'medium' })}. No prize, no top 10: its plays went to the next final.`));
+      card.append(el('h3', {}, `Mint ${c.n}: ${c.title}`), el('p', { class: 'meta' }, `by ${c.artist} · closed ${lisbon(c.to, { dateStyle: 'medium' })}. No prize, no top 10: its plays went to the next final.`));
       return card;
     }
     const csv = button('Download the top 10 (CSV)', () => void download(c, csv));

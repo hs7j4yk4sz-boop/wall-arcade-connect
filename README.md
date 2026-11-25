@@ -263,11 +263,12 @@ the fonts, the dragon, and a 20-line example that walks a sprite on a canvas (`h
 
 ## A mint week (LAUNCH THE WEEK, mode MINT)
 
-Next to a final, LAUNCH THE WEEK can start a MINT week of one game (Not Fungible Avatars by K4NCUN0): 7 days by default, no
-prize, no top 5, no PAY. Every run costs 1 credit and gives an avatar to mint in the game (1 wei + gas, paid by the player).
+Next to a final, LAUNCH THE WEEK can start a MINT of one game (Not Fungible Avatars by K4NCUN0), from its start to the day
+and hour John picks (Lisbon, up to 60 days; NFA: Friday 27 November 16:00 to Thursday 24 December 23:00), no prize, no top 5,
+no PAY. Every run costs 1 credit and gives an avatar to mint in the game (1 wei + gas, paid by the player).
 Its paid plays, like every play outside a final, go whole into the next final's prize. The home: BEFORE (THIS FRIDAY · LIVE
-ON X, MINT YOUR AVATAR, when it starts in the visitor's time), LIVE (● LIVE, "X / 10,000 minted", PLAY · 1 CREDIT, "1 run = 1
-avatar. You only pay gas."), then LAST WEEK with "X avatars minted" and "Next final: soon". No ETH amount anywhere. The
+ON X, MINT YOUR AVATAR, when it starts in the visitor's time), LIVE (● LIVE, "X / 10,000 minted", "Until Dec 24", PLAY · 1 CREDIT, "1 run =
+1 avatar. You only pay gas."), then MINTED UNTIL DEC 24 with "X avatars minted" and "Next final: soon". No ETH amount anywhere. The
 counter is the contract's `totalSupply()` read by a public RPC, kept a minute; the contract is the Netlify variable
 `NFA_CONTRACT` (no counter while it is unset). Mint weeks take a launch number, are never in PAY or earnings, and a final
 carries from the close of the final before it, across a mint week. `cards/src/cycle.ts`, `cards/src/jackpot-service.ts`.

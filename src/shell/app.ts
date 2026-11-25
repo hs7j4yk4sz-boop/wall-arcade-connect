@@ -456,8 +456,9 @@ export async function startApp(adapter: GameAdapter): Promise<void> {
     }
     setBoardTitle();
     if (!boardEnds || (d?.stage !== 'before' && d?.stage !== 'live') || typeof game?.title !== 'string' || typeof game.origin !== 'string' || !/^https:\/\/[a-z0-9]+\.srstudio\.dev$/.test(game.origin)) return;
-    const mint = (d?.final as { mode?: unknown } | undefined)?.mode === 'mint';   // a mint week (cards/src/cycle.ts): no final this week
-    const link = node('a', `${mint ? 'This week' : 'This week\'s final'}: ${game.title.toUpperCase()} →`, 'board-final');
+    const final = d?.final as { mode?: unknown; to?: unknown } | undefined;            // a mint (cards/src/cycle.ts): no final, its last day
+    const until = final?.mode === 'mint' && typeof final.to === 'string' ? `Until ${new Date(final.to).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'Europe/Lisbon' })}` : '';
+    const link = node('a', `${until || 'This week\'s final'}: ${game.title.toUpperCase()} →`, 'board-final');
     link.href = `${game.origin}/`;
     if (game.origin !== location.origin) { link.target = '_blank'; link.rel = 'noopener'; }
     boardEnds.replaceChildren(link);

@@ -20,7 +20,8 @@ export const PLACES = WEIGHTS.length;
 const HOUR_MS = 3_600_000;
 
 export type Launch = {
-  /** a MINT week (Not Fungible Avatars): no prize, no top 5, no PAY; its paid plays are carried into the next final's prize */
+  /** a MINT (Not Fungible Avatars): from its start to the end John picks, no prize, no top 5, no PAY; its paid plays are carried
+   *  into the next final's prize */
   mode?: 'mint';
   n: number; appId: string; slug: string; title: string; origin: string; artist: string; artistWallet: string | null;
   from: string; to: string; baseWei: string; bonus?: string; space?: string; by: string; at: string;
@@ -87,9 +88,18 @@ export function launchOf(body: Record<string, unknown>, games: Game[], n: number
   const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(body.date ?? '')), time = /^(\d{2}):(\d{2})$/.exec(String(body.time ?? ''));
   if (!day || !time || Number(time[1]) > 23 || Number(time[2]) > 59) return { error: 'The start: a date and a time, Lisbon time.' };
   const from = lisbonToUtc(Number(day[1]), Number(day[2]), Number(day[3]), Number(time[1])) + Number(time[2]) * 60_000;
-  const mint = body.mode === 'mint', maxHours = mint ? 336 : 48;
-  const hours = Number(body.hours ?? (mint ? 168 : 7));
-  if (!Number.isInteger(hours) || hours < 1 || hours > maxHours) return { error: mint ? 'A mint week lasts 1 to 336 hours (7 days: 168).' : 'The final lasts 1 to 48 hours.' };
+  const mint = body.mode === 'mint';
+  let to: number;
+  if (mint) {                                                 // a mint runs until the day and hour John picks (Lisbon), up to 60 days
+    const endDay = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(body.endDate ?? '')), endTime = /^(\d{2}):(\d{2})$/.exec(String(body.endTime ?? ''));
+    if (!endDay || !endTime || Number(endTime[1]) > 23 || Number(endTime[2]) > 59) return { error: 'The end: a date and a time, Lisbon time.' };
+    to = lisbonToUtc(Number(endDay[1]), Number(endDay[2]), Number(endDay[3]), Number(endTime[1])) + Number(endTime[2]) * 60_000;
+    if (to - from < HOUR_MS || to - from > 60 * 24 * HOUR_MS) return { error: 'A mint lasts 1 hour to 60 days: the end after the start.' };
+  } else {
+    const hours = Number(body.hours ?? 7);
+    if (!Number.isInteger(hours) || hours < 1 || hours > 48) return { error: 'The final lasts 1 to 48 hours.' };
+    to = from + hours * HOUR_MS;
+  }
   if (from <= now) return { error: 'The start must be in the future.' };
   const eth = mint ? '0' : String(body.prize ?? '0.1').trim();
   if (!/^\d{1,2}(\.\d{1,6})?$/.test(eth)) return { error: 'The prize: ETH, like 0.1.' };
@@ -101,7 +111,7 @@ export function launchOf(body: Record<string, unknown>, games: Game[], n: number
   const ours = game.artist.name === OUR_ARTIST || !game.payoutWallet;
   return {
     ...(mint ? { mode: 'mint' as const } : {}), n, appId: game.appId, slug: game.slug, title: game.title, origin: game.origin, artist: game.artist.name || 'no artist yet',
-    artistWallet: ours ? null : (game.payoutWallet as string).toLowerCase(), from: new Date(from).toISOString(), to: new Date(from + hours * HOUR_MS).toISOString(),
+    artistWallet: ours ? null : (game.payoutWallet as string).toLowerCase(), from: new Date(from).toISOString(), to: new Date(to).toISOString(),
     baseWei: String(baseWei), ...(bonus ? { bonus } : {}), ...(space ? { space: space.replace(/^https:\/\/twitter\.com/, 'https://x.com') } : {}), by, at: new Date(now).toISOString(),
   };
 }
