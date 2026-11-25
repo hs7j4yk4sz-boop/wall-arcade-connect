@@ -174,6 +174,16 @@ test('LAUNCH THE WEEK: the form posts the game, the final\'s day, hour, length, 
   assert.deepEqual(posts.find((p) => p.action === 'finale-top10'), { action: 'finale-top10', week: 2, accessToken: 'session-1' });
   const form = page.locator('#launchForm');
   await form.locator('select').selectOption(uuid(3));
+  // MINT first: the prize leaves, the length becomes a week; then back to FINAL for the launch below
+  await form.locator('input[name=mode][value=mint]').check();
+  assert.deepEqual([await form.locator('input[name=prize]').isVisible(), await form.locator('input[name=hours]').inputValue(), await form.locator('input[name=hours]').getAttribute('max')], [false, '168', '336']);
+  assert.equal(await form.locator('#launchWaiting').isVisible(), false, 'no "this final\'s prize" line for a mint week');
+  let mintAsked = '';
+  page.once('dialog', (d) => { mintAsked = d.message(); void d.dismiss(); });
+  await form.getByRole('button', { name: 'LAUNCH THE WEEK' }).click();
+  assert.match(mintAsked, /Launch a MINT week of Dirty Signals Radio by Bully Meow: from .* Lisbon for 168 h, no prize, no PAY\?/);
+  await form.locator('input[name=mode][value=final]').check();
+  assert.deepEqual([await form.locator('input[name=prize]').isVisible(), await form.locator('input[name=hours]').inputValue()], [true, '7']);
   await form.locator('input[name=date]').fill('2026-11-13');
   await form.locator('input[name=bonus]').fill(COFFEES);
   await form.locator('input[name=space]').fill('https://x.com/i/spaces/1ABCdefGHIjk');
@@ -185,7 +195,7 @@ test('LAUNCH THE WEEK: the form posts the game, the final\'s day, hour, length, 
   page.once('dialog', (d) => void d.accept());
   await form.getByRole('button', { name: 'LAUNCH THE WEEK' }).click();
   await page.locator('#launch-3').waitFor();
-  assert.deepEqual(posts.find((p) => p.action === 'launch-new'), { action: 'launch-new', appId: uuid(3), date: '2026-11-13', time: '16:00', hours: 7, prize: '0.1', bonus: COFFEES, space: 'https://x.com/i/spaces/1ABCdefGHIjk', accessToken: 'session-1' });
+  assert.deepEqual(posts.find((p) => p.action === 'launch-new'), { action: 'launch-new', mode: 'final', appId: uuid(3), date: '2026-11-13', time: '16:00', hours: 7, prize: '0.1', bonus: COFFEES, space: 'https://x.com/i/spaces/1ABCdefGHIjk', accessToken: 'session-1' });
   assert.match(await page.locator('#launch-3').innerText(), /Final 3: Dirty Signals Radio[\s\S]*Fri 13 Nov, 16:00 to 23:00 Lisbon · 0\.1 ETH from NFC/i);
   await context.close();
 });

@@ -15,7 +15,7 @@
 import { decodeDisperse, DISPERSE } from './disperse.js';
 import { readGames, WALLET, type Game, type GamesStore } from './games.js';
 import { csvOf, FINALE_WEI, finaleWindow, rowsOf, topFive, topTen, type Entry, type FinalePick, type FinaleRow, type TopRow, type Winner } from './finale.js';
-import { eth4, finalPlan, LEGACY_LAST, launchOf, prizeWei, SPACE, stageOf, winnersOf as finalWinners, type Launch, type Stage } from './cycle.js';
+import { eth4, finalPlan, isMint, LEGACY_LAST, launchOf, prizeWei, SPACE, stageOf, winnersOf as finalWinners, type Launch, type Stage } from './cycle.js';
 import { buildPlan, closedWeeks, CREDIT_WEI, earningsOf, ethOf, numberedWeek, shortWallet, type Best, type NumberedWeek, type Plan } from './jackpot.js';
 import { TREASURY } from './pot.js';
 import { clientOf, usageOf } from './stats-sources.js';
@@ -30,6 +30,8 @@ export type JackpotDeps = {
   rpc(method: string, params: unknown[]): Promise<unknown>;
   /** a Netlify draft's plays of a final: it has no token (cards/src/jackpot-store.ts); else SuperRare's usage report */
   plays?(launch: Launch): Promise<{ credits: number; carried: number }>;
+  /** a mint week's contract (Netlify variable NFA_CONTRACT): its totalSupply() is the hub's counter; none, no counter */
+  mintContract?: string | null;
   /** the FINALE on the hub and in PAY (FINALE_PUBLIC in cards/src/finale.ts) */
   finale: boolean;
 };
@@ -109,10 +111,10 @@ async function allLaunches(deps: JackpotDeps): Promise<Launch[]> {
 }
 /** The close of week 2, the last of the old model (Friday 6 November 2026, 23:00 Lisbon): the first final carries from it. */
 export const LEGACY_END = ((): number => { let w = numberedWeek(0); while (w.n < LEGACY_LAST) w = numberedWeek(Date.parse(w.to)); return Date.parse(w.to); })();
-/** Where final n's carried plays start: the close of the final before it, else of week 2. */
+/** Where final n's carried plays start: the close of the final before it (a mint week between them is carried), else of week 2. */
 async function sinceOf(deps: JackpotDeps, n: number): Promise<number> {
-  const before = n - 1 > LEGACY_LAST ? await readLaunch(deps, n - 1) : null;
-  return before ? Date.parse(before.to) : LEGACY_END;
+  for (let k = n - 1; k > LEGACY_LAST; k--) { const l = await readLaunch(deps, k); if (l && !isMint(l)) return Date.parse(l.to); }   // a mint week is carried over
+  return LEGACY_END;
 }
 /** Every credit spent in the arcade's group in [since, to) (SuperRare's usage report); null without a token (a draft). */
 async function spentSince(deps: JackpotDeps, since: number, to: number): Promise<number | null> {
@@ -157,7 +159,7 @@ async function allWeeks(deps: JackpotDeps): Promise<(WeekRecord | { n: number; e
   const legacy = await Promise.all(closedWeeks(now).filter((w) => w.n <= LEGACY_LAST).map(async (w) => {
     try { return await readWeek(deps, w.n) ?? await computeWeek(deps, w); } catch (error) { return why(w.n, error); }
   }));
-  const finals = await Promise.all((await allLaunches(deps)).filter((l) => Date.parse(l.to) <= now).map(async (l) => {
+  const finals = await Promise.all((await allLaunches(deps)).filter((l) => !isMint(l) && Date.parse(l.to) <= now).map(async (l) => {
     try { return await readWeek(deps, l.n) ?? await computeFinal(deps, l); } catch (error) { return why(l.n, error); }
   }));
   return [...legacy, ...finals].reverse();
@@ -171,7 +173,7 @@ export async function refreshJackpot(deps: JackpotDeps): Promise<void> {
 export type EarningsDoc = { updatedAt: string; final: { n: number; title: string; artist: string; from: string; to: string; plays: number; carried: number; carriedEth: string; prizeEth: string; artistEth: string; nfcEth: string; winners: FinaleRow[]; closed: boolean } | null };
 /** The earnings document, from the sources, kept as earnings.json (a draft's store keeps nothing). */
 export async function writeEarnings(deps: JackpotDeps): Promise<string> {
-  const launch = await lastLaunch(deps), now = deps.now();
+  const launch = (await allLaunches(deps)).filter((l) => !isMint(l)).at(-1) ?? null, now = deps.now();   // a mint week has no earnings
   let final: EarningsDoc['final'] = null;
   if (launch && Date.parse(launch.from) <= now) {
     const kept = await readWeek(deps, launch.n), plan = kept?.plan ?? finalPlan(launch, ...(await finalNow(deps, launch, now).then((f) => [f.credits, f.carried, f.winners] as const)));
@@ -195,7 +197,9 @@ export async function handleEarnings(deps: JackpotDeps): Promise<Response> {
 
 export type LiveGame = { slug: string; title: string; artist: string; origin: string };
 /** The home's FINAL: before (the countdown), live (the top 3 now), after (the winners, until the next launch). */
-export type LiveFinal = { n: number; from: string; to: string; game: LiveGame; bonus: string | null; space: string | null; winEth: string; plays: number; carried: number; top: FinaleRow[]; paid: boolean };
+export type LiveFinal = { mode: 'final' | 'mint'; n: number; from: string; to: string; game: LiveGame; bonus: string | null; space: string | null; winEth: string | null; plays: number; carried: number; top: FinaleRow[]; paid: boolean;
+  /** a mint week: the avatars minted so far (the contract's totalSupply), null when it cannot be read or NFA_CONTRACT is unset */
+  minted: number | null };
 /** The last closed final's top 3 (our games show it as LAST WEEK'S WINNERS outside their own final, src/shell/app.ts). */
 export type LastFinal = { n: number; title: string; top: FinaleRow[]; paid: boolean };
 export type LiveDoc = { updatedAt: string; stage: Stage; final: LiveFinal | null; last: LastFinal | null; welcomeLeft: number };
@@ -206,7 +210,7 @@ export const welcomeKey = (n: number): string => `welcome-week-${n}.json`;
 async function legacyFinal(deps: JackpotDeps): Promise<LiveFinal | null> {
   const [record, pick] = await Promise.all([readWeek(deps, LEGACY_LAST), readPick(deps, LEGACY_LAST)]);
   if (!record?.plan.finale || !pick) return null;
-  return { n: LEGACY_LAST, from: finaleWindow(record.plan)?.from ?? record.plan.from, to: record.plan.to, game: { slug: pick.slug, title: pick.title, artist: pick.artist, origin: pick.origin }, bonus: null, space: null,
+  return { mode: 'final', minted: null, n: LEGACY_LAST, from: finaleWindow(record.plan)?.from ?? record.plan.from, to: record.plan.to, game: { slug: pick.slug, title: pick.title, artist: pick.artist, origin: pick.origin }, bonus: null, space: null,
     winEth: eth4(BigInt(record.plan.finale.wei)), plays: 0, carried: 0, top: rowsOf(record.plan.finale.winners).slice(0, 3), paid: record.status === 'paid' };
 }
 
@@ -227,13 +231,36 @@ async function readLive(deps: JackpotDeps): Promise<LiveDoc> {
   const welcomeLeft = Math.max(0, WELCOME_CAP - (Number(await deps.store.getText(welcomeKey(week.n))) || 0));
   const base = { updatedAt: new Date(now).toISOString(), welcomeLeft };
   if (!launch) { const last = await legacyFinal(deps); return { ...base, stage: last ? 'after' : 'none', final: last, last: last && lastOf(last) }; }
+  const game = { slug: launch.slug, title: launch.title, artist: launch.artist, origin: launch.origin };
+  if (isMint(launch)) {                                       // no prize, no board: the avatars minted
+    return { ...base, stage: stageOf(now, launch), last: await closedBefore(deps, launch.n),
+      final: { mode: 'mint', n: launch.n, from: launch.from, to: launch.to, game, bonus: launch.bonus ?? null, space: launch.space ?? null, winEth: null, plays: 0, carried: 0, top: [], paid: false, minted: await mintedNow(deps) } };
+  }
   const stage = stageOf(now, launch), kept = stage === 'after' ? await readWeek(deps, launch.n) : null;
   let credits = 0, carried = 0, prize = BigInt(launch.baseWei), winners: Winner[] = [];
   if (kept?.plan.finale) { credits = kept.plan.credits; carried = kept.plan.carried ?? 0; prize = BigInt(kept.plan.finale.wei); winners = kept.plan.finale.winners; }
   else ({ credits, carried, prize, winners } = await finalNow(deps, launch, now));   // before its window too: the carried plays already count
-  const final: LiveFinal = { n: launch.n, from: launch.from, to: launch.to, game: { slug: launch.slug, title: launch.title, artist: launch.artist, origin: launch.origin }, bonus: launch.bonus ?? null,
-    space: launch.space ?? null, winEth: eth4(prize), plays: credits, carried, top: rowsOf(winners).slice(0, 3), paid: kept?.status === 'paid' };
+  const final: LiveFinal = { mode: 'final', n: launch.n, from: launch.from, to: launch.to, game, bonus: launch.bonus ?? null,
+    space: launch.space ?? null, winEth: eth4(prize), plays: credits, carried, top: rowsOf(winners).slice(0, 3), paid: kept?.status === 'paid', minted: null };
   return { ...base, stage, final, last: stage === 'after' ? lastOf(final) : await closedBefore(deps, launch.n) };
+}
+
+/** A mint week's counter: totalSupply() of NFA_CONTRACT on mainnet (a public RPC), kept a minute in the store; the last
+ *  number read if the RPC fails; null without a contract. */
+const TOTAL_SUPPLY = '0x18160ddd';
+async function mintedNow(deps: JackpotDeps): Promise<number | null> {
+  const contract = deps.mintContract?.trim().toLowerCase() ?? '';
+  if (!/^0x[0-9a-f]{40}$/.test(contract)) return null;
+  const kept = JSON.parse((await deps.store.getText('mint-supply.json')) ?? 'null') as { contract: string; at: number; supply: number } | null;
+  const mine = kept?.contract === contract ? kept : null;
+  if (mine && deps.now() - mine.at < 60_000) return mine.supply;
+  try {
+    const hex = await deps.rpc('eth_call', [{ to: contract, data: TOTAL_SUPPLY }, 'latest']);
+    if (typeof hex !== 'string' || !/^0x[0-9a-f]{1,64}$/i.test(hex)) throw new Error('not a number');
+    const supply = Number(BigInt(hex));
+    await deps.store.set('mint-supply.json', JSON.stringify({ contract, at: deps.now(), supply }));
+    return supply;
+  } catch { return mine?.supply ?? null; }
 }
 
 /** GET /finale.json. The last good document if a source fails; nothing but an error if there is none. */
@@ -280,7 +307,7 @@ async function adminLaunch(deps: JackpotDeps, body: Record<string, unknown>, adm
       await deps.store.set(launchKey(on.n), JSON.stringify(launch));
     }
   }
-  const closed = [...(await legacyFinalRows(deps)), ...(await allLaunches(deps)).filter((l) => Date.parse(l.to) <= now).map((l) => ({ n: l.n, title: l.title, artist: l.artist, to: l.to }))].reverse();
+  const closed = [...(await legacyFinalRows(deps)), ...(await allLaunches(deps)).filter((l) => Date.parse(l.to) <= now).map((l) => ({ n: l.n, title: l.title, artist: l.artist, to: l.to, ...(isMint(l) ? { mode: 'mint' } : {}) }))].reverse();
   // no final on: the paid plays already waiting for the next one (null when the report cannot be read, or in a draft)
   const next = await nextNumber(deps);
   const waiting = launch && Date.parse(launch.to) > now ? null : await sinceOf(deps, next).then((since) => spentSince(deps, since, now)).catch(() => null);
@@ -293,7 +320,7 @@ async function legacyFinalRows(deps: JackpotDeps): Promise<{ n: number; title: s
 
 /** A closed final's top 10 (rank, wallet, ENS, score) as CSV, for the coffees: week 2's or a launched one's. */
 async function adminTop10(deps: JackpotDeps, n: unknown): Promise<{ status: number; body: unknown }> {
-  const now = deps.now(), launch = typeof n === 'number' && n > LEGACY_LAST ? await readLaunch(deps, n) : null;
+  const now = deps.now(), read = typeof n === 'number' && n > LEGACY_LAST ? await readLaunch(deps, n) : null, launch = read && !isMint(read) ? read : null;
   const week = n === LEGACY_LAST ? closedWeeks(now).find((w) => w.n === n) : undefined, pick = week ? await readPick(deps, LEGACY_LAST) : null;
   let rows: TopRow[], title: string;
   try {
@@ -354,7 +381,7 @@ export async function adminJackpot(deps: JackpotDeps, body: Record<string, unkno
   if (body.action === 'finale-top10') return adminTop10(deps, body.week);
   if (typeof body.action === 'string' && body.action.startsWith('launch')) return adminLaunch(deps, body, admin);
   const now = deps.now(), legacy = closedWeeks(now).find((w) => w.n === body.week && w.n <= LEGACY_LAST);
-  const launch = !legacy && typeof body.week === 'number' && body.week > LEGACY_LAST ? await readLaunch(deps, body.week) : null;
+  const read = !legacy && typeof body.week === 'number' && body.week > LEGACY_LAST ? await readLaunch(deps, body.week) : null, launch = read && !isMint(read) ? read : null;
   if (!legacy && !(launch && Date.parse(launch.to) <= now)) return { status: 400, body: { error: 'no such closed week' } };
   const week = { n: body.week as number };
   const record = await readWeek(deps, week.n);

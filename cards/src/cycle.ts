@@ -20,10 +20,13 @@ export const PLACES = WEIGHTS.length;
 const HOUR_MS = 3_600_000;
 
 export type Launch = {
+  /** a MINT week (Not Fungible Avatars): no prize, no top 5, no PAY; its paid plays are carried into the next final's prize */
+  mode?: 'mint';
   n: number; appId: string; slug: string; title: string; origin: string; artist: string; artistWallet: string | null;
   from: string; to: string; baseWei: string; bonus?: string; space?: string; by: string; at: string;
 };
 export type Stage = 'none' | 'before' | 'live' | 'after';
+export const isMint = (l: Pick<Launch, 'mode'> | null | undefined): boolean => l?.mode === 'mint';
 
 /** The home's state for the latest launch: none before the first one, then before, live, and after until the next. */
 export function stageOf(now: number, launch: Pick<Launch, 'from' | 'to'> | null): Stage {
@@ -84,10 +87,11 @@ export function launchOf(body: Record<string, unknown>, games: Game[], n: number
   const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(body.date ?? '')), time = /^(\d{2}):(\d{2})$/.exec(String(body.time ?? ''));
   if (!day || !time || Number(time[1]) > 23 || Number(time[2]) > 59) return { error: 'The start: a date and a time, Lisbon time.' };
   const from = lisbonToUtc(Number(day[1]), Number(day[2]), Number(day[3]), Number(time[1])) + Number(time[2]) * 60_000;
-  const hours = Number(body.hours ?? 7);
-  if (!Number.isInteger(hours) || hours < 1 || hours > 48) return { error: 'The final lasts 1 to 48 hours.' };
+  const mint = body.mode === 'mint', maxHours = mint ? 336 : 48;
+  const hours = Number(body.hours ?? (mint ? 168 : 7));
+  if (!Number.isInteger(hours) || hours < 1 || hours > maxHours) return { error: mint ? 'A mint week lasts 1 to 336 hours (7 days: 168).' : 'The final lasts 1 to 48 hours.' };
   if (from <= now) return { error: 'The start must be in the future.' };
-  const eth = String(body.prize ?? '0.1').trim();
+  const eth = mint ? '0' : String(body.prize ?? '0.1').trim();
   if (!/^\d{1,2}(\.\d{1,6})?$/.test(eth)) return { error: 'The prize: ETH, like 0.1.' };
   const [whole, fraction = ''] = eth.split('.');
   const baseWei = BigInt(whole as string) * 10n ** 18n + BigInt(fraction.padEnd(18, '0'));
@@ -96,7 +100,7 @@ export function launchOf(body: Record<string, unknown>, games: Game[], n: number
   if (space && !SPACE.test(space)) return { error: 'The space: an X space link, https://x.com/i/spaces/…' };
   const ours = game.artist.name === OUR_ARTIST || !game.payoutWallet;
   return {
-    n, appId: game.appId, slug: game.slug, title: game.title, origin: game.origin, artist: game.artist.name || 'no artist yet',
+    ...(mint ? { mode: 'mint' as const } : {}), n, appId: game.appId, slug: game.slug, title: game.title, origin: game.origin, artist: game.artist.name || 'no artist yet',
     artistWallet: ours ? null : (game.payoutWallet as string).toLowerCase(), from: new Date(from).toISOString(), to: new Date(from + hours * HOUR_MS).toISOString(),
     baseWei: String(baseWei), ...(bonus ? { bonus } : {}), ...(space ? { space: space.replace(/^https:\/\/twitter\.com/, 'https://x.com') } : {}), by, at: new Date(now).toISOString(),
   };

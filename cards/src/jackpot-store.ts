@@ -22,7 +22,7 @@ async function rpc(method: string, params: unknown[]): Promise<unknown> {
 export function jackpotDeps(): JackpotDeps {
   const store = getStore({ name: 'jackpot', consistency: 'strong' });
   return {
-    fetch, now: () => Date.now(), token: process.env.RARE_PROFILE_TOKEN || undefined, rpc, games: gamesStore(), finale: FINALE_PUBLIC,
+    fetch, now: () => Date.now(), token: process.env.RARE_PROFILE_TOKEN || undefined, rpc, games: gamesStore(), finale: FINALE_PUBLIC, mintContract: process.env.NFA_CONTRACT || null,
     store: { getText: (key) => store.get(key, { type: 'text' }), set: async (key, value) => { await store.set(key, value); } },
   };
 }

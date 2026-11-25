@@ -24,6 +24,8 @@ export const submitDeps = (): SubmitDeps => ({
     const token = process.env.RARE_PROFILE_TOKEN;
     if (!token) throw new Error('no RARE_PROFILE_TOKEN on the card service');
     const client = createProfileClient({ baseUrl: 'https://studio.superrare.com', token, fetchImpl: fetch });
+    const { group } = await client.creditGroups.get({ groupId: GROUP_ID });
+    if (group.apps.some((a) => a.productId === appId)) return;      // already in the group (rare-profile credit-group add-game)
     await client.creditGroups.addApp({ groupId: GROUP_ID, appId, origin, creditCost: 1 });
   },
   shoot: async (appId) => {

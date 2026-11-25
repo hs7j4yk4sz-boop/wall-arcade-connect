@@ -456,7 +456,8 @@ export async function startApp(adapter: GameAdapter): Promise<void> {
     }
     setBoardTitle();
     if (!boardEnds || (d?.stage !== 'before' && d?.stage !== 'live') || typeof game?.title !== 'string' || typeof game.origin !== 'string' || !/^https:\/\/[a-z0-9]+\.srstudio\.dev$/.test(game.origin)) return;
-    const link = node('a', `This week's final: ${game.title.toUpperCase()} →`, 'board-final');
+    const mint = (d?.final as { mode?: unknown } | undefined)?.mode === 'mint';   // a mint week (cards/src/cycle.ts): no final this week
+    const link = node('a', `${mint ? 'This week' : 'This week\'s final'}: ${game.title.toUpperCase()} →`, 'board-final');
     link.href = `${game.origin}/`;
     if (game.origin !== location.origin) { link.target = '_blank'; link.rel = 'noopener'; }
     boardEnds.replaceChildren(link);

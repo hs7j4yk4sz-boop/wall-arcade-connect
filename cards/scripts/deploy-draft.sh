@@ -13,6 +13,9 @@ cd "$ROOT"
 npm run build:hub -- --output dist/hub-preview.zip --force --preview "$SITE"
 rm -rf "$OUT" && mkdir -p "$OUT"
 unzip -q dist/hub-preview.zip -d "$OUT"
+# PREVIEW_EXTRA=<dir>: files laid over the draft (a games.json with a game not yet in production, its card): a file there wins
+# over the _redirects' proxy to production
+if [ -n "${PREVIEW_EXTRA:-}" ]; then cp -R "$PREVIEW_EXTRA"/. "$OUT"/; fi
 cat > "$OUT/_redirects" <<REDIRECTS
 /games.json        $LIVE/games.json        200
 /games/*           $LIVE/games/:splat      200

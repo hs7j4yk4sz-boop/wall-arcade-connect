@@ -198,3 +198,39 @@ test('weeks 3 and 4 kept by the old service, never paid: the first final takes t
   assert.equal(JSON.parse(deps.map.get('week-3.json') as string).status, 'due', 'nothing written over them');
   assert.equal((await adminJackpot(deps, { action: 'jackpot-recompute', week: 3 }, 'admin')).status, 400);
 });
+
+test('MINT: a week of one game (no prize, no top 5, no PAY), its counter read on the contract a minute at a time, its paid plays carried into the next final', async () => {
+  const deps = stand(Date.parse('2026-11-08T12:00:00Z'));
+  const NFA = '0x' + 'ab'.repeat(20), calls: unknown[] = [];
+  let supply = 42;
+  const mint = { ...deps, mintContract: NFA, rpc: async (method: string, params: unknown[]) => { calls.push([method, params]); return `0x${supply.toString(16)}`; } };
+  const r = await launch(mint, { ...FORM, mode: 'mint', prize: 'ignored', hours: undefined, date: '2026-11-13', time: '16:00' });
+  assert.equal(r.status, 200);
+  assert.deepEqual([r.body.launch?.mode, r.body.launch?.n, r.body.launch?.baseWei, r.body.launch?.to], ['mint', 3, '0', '2026-11-20T16:00:00.000Z'], 'seven days by default, no prize');
+  assert.match((await launch(stand(0), { ...FORM, mode: 'mint', hours: 400 })).body.error ?? '', /1 to 336 hours/);
+  const before = await live(mint);
+  assert.deepEqual([before.stage, before.final?.mode, before.final?.winEth, before.final?.minted, before.final?.top.length], ['before', 'mint', null, 42, 0]);
+  assert.ok(!/"winEth":"/.test(JSON.stringify(before)), 'no ETH amount anywhere');
+  assert.deepEqual(calls[0], ['eth_call', [{ to: NFA, data: '0x18160ddd' }, 'latest']]);
+  supply = 50;
+  assert.equal((await live(mint)).final?.minted, 42, 'kept a minute');
+  mint.at(Date.parse('2026-11-08T12:01:01Z'));
+  assert.equal((await live(mint)).final?.minted, 50);
+  mint.rpc = async () => { throw new Error('rpc down'); };
+  mint.at(Date.parse('2026-11-13T18:00:00Z'));
+  const now = await live(mint);
+  assert.deepEqual([now.stage, now.final?.minted, now.last], ['live', 50, null], 'the last number read when the RPC fails; no final closed yet');
+  assert.equal((await live({ ...mint, mintContract: '' })).final?.minted, null, 'no contract: no counter');
+  mint.at(Date.parse('2026-11-21T10:00:00Z'));
+  await refreshJackpot(mint);
+  assert.equal(mint.map.has('week-3.json'), false, 'nothing to pay');
+  const after = await live(mint);
+  assert.deepEqual([after.stage, after.final?.mode, after.final?.game.title], ['after', 'mint', 'GATE RUSH']);
+  assert.equal((await adminJackpot(mint, { action: 'finale-top10', week: 3 }, 'admin')).status, 400);
+  assert.equal((await adminJackpot(mint, { action: 'jackpot-recompute', week: 3 }, 'admin')).status, 400);
+  assert.equal(JSON.parse(await (await handleEarnings(mint)).text()).final, null, 'earnings: finals only');
+  // the next final (n = 4) carries every paid play since week 2 closed, the mint week's included
+  const next = await launch(mint, { ...FORM, date: '2026-11-27' });
+  assert.equal(next.body.launch?.n, 4);
+  assert.equal((await live(mint)).final?.carried, 63, 'all 63 plays from 6 November on (5 + 4 + 46 + 2 + 6, the mint week\'s included): none is the final\'s own yet');
+});

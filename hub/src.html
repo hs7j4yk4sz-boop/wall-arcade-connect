@@ -79,6 +79,7 @@ nav{position:sticky;top:0;z-index:20;background:#FBF8ECf2;backdrop-filter:blur(6
 .last h2{color:var(--blue);font-size:clamp(34px,9vw,64px);line-height:.92}
 .last .by{font:400 17px/1.2 var(--dot)}
 .last .top{border:2px solid var(--blue)}
+.last .minted{font:400 clamp(28px,7vw,56px)/1.1 var(--dot);color:var(--blue);padding:14px 16px;margin:0}
 .last .r{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--blue)}
 .last .r:last-child{border-bottom:0}
 .last .k{font:400 18px/1 var(--dot);color:var(--blue)}
@@ -124,12 +125,18 @@ dialog::backdrop{background:rgba(20,22,31,.6)}
 <dialog id="how" aria-labelledby="howTitle">
   <div class="dlg-h"><h2 id="howTitle">How it works</h2><button type="button" id="howClose" aria-label="Close">×</button></div>
   <div class="dlg-b">
-    <ol>
+    <ol id="howFinal">
       <li>Every game is free. Only the final counts: once a week, the game of the week, live on X, 1 credit a play.</li>
       <li>The prize: 0.1 ETH from NFC plus half of every play of the final, to the top 5 (40 / 25 / 15 / 12 / 8 %).</li>
       <li>Paid plays outside the final add to the next final's prize.</li>
       <li>Free entries: the people of the wall get 3 every week, a new wallet gets 5.</li>
       <li>The artist of the week gets 25% of the final's plays. Everything is paid on Saturday.</li>
+    </ol>
+    <ol id="howMint" hidden>
+      <li>Every run costs 1 credit and unlocks an avatar to mint.</li>
+      <li>The mint costs 1 wei + gas, in the game.</li>
+      <li>The people of the wall get 3 free runs every week, a new wallet gets 5.</li>
+      <li>Everything the game earns goes to the next final's prize. <span id="howGift"></span></li>
     </ol>
     <button class="btn" id="welcomeClaim" type="button">GET MY 5 FREE ENTRIES</button>
     <p class="said" id="welcomeSaid" aria-live="polite"></p>
@@ -248,33 +255,48 @@ function gameOf(f) {
 function topRows(top, amounts) {
   return top.map(function (r) { return '<div class="r"><span class="k">' + esc(r.rank) + '</span><span class="p">' + esc(r.name) + '</span><span class="s">' + esc(scoreText(r.score)) + '</span>' + (amounts ? '<span class="e">' + esc(r.eth) + ' ETH</span>' : '') + '</div>'; }).join('');
 }
+/* a MINT week (cards/src/cycle.ts, Not Fungible Avatars): no prize anywhere; before, MINT YOUR AVATAR and when it starts; live,
+   the avatars minted (the contract's totalSupply, hidden while unknown), PLAY · 1 CREDIT and "1 run = 1 avatar" */
+function isMintWeek(d) { return Boolean(d && d.final && d.final.mode === 'mint'); }
+function mintedText(n) { return Number(n).toLocaleString('en-US'); }
 function drawWeek(d) {
-  var f = d.final, g = gameOf(f), on = d.stage === 'live', title = String(g.title).toUpperCase();
+  var f = d.final, g = gameOf(f), on = d.stage === 'live', title = String(g.title).toUpperCase(), mint = isMintWeek(d);
   var box = document.getElementById('top');
-  box.hidden = false; box.className = 'week' + (on ? ' live' : '');
-  plainText('wLabel', on ? 'Live now on X' : dayOf(f.from) + ' · live on X');
+  box.hidden = false; box.className = 'week' + (on ? ' live' : '') + (mint ? ' mint' : '');
+  plainText('wLabel', on ? (mint ? 'Live' : 'Live now on X') : dayOf(f.from) + ' · live on X');
   plainText('wGame', title);
   plainText('wBy', 'a game by ' + ((g.artist && g.artist.name) || f.game.artist));
-  if (shownClip !== g.slug) { shownClip = g.slug; document.getElementById('wClip').innerHTML = gameMedia(g, CLIPS, STILLS, 'v', false); }
-  plainText('wWin', 'WIN ' + ethText(f.winEth) + ' ETH');
+  var media = g.slug + '|' + (g.shot || '') + '|' + (g.clip || '');      // drawn again when games.json brings its picture
+  if (shownClip !== media) { shownClip = media; document.getElementById('wClip').innerHTML = gameMedia(g, CLIPS, STILLS, 'v', false); }
+  plainText('wWin', !mint ? 'WIN ' + ethText(f.winEth) + ' ETH' : on && typeof f.minted === 'number' ? mintedText(f.minted) + ' / 10,000 minted' : 'MINT YOUR AVATAR');
   show('wBonus', Boolean(f.bonus)); plainText('wBonus', f.bonus || '');
   var top = document.getElementById('wTop');
-  top.hidden = !on;
+  top.hidden = !on || mint;
   if (on) top.innerHTML = f.top.length ? topRows(f.top, false) : '<p class="empty">No score yet. Be the first.</p>';
   var play = document.getElementById('wPlay');
   play.href = on ? g.origin + '/' : freeLink(g); play.textContent = on ? 'PLAY · 1 CREDIT' : 'PLAY';
-  show('wFree', !on);
+  play.hidden = mint && !on;                                   // a mint game has no free mode
+  plainText('wFree', mint ? '1 run = 1 avatar. You only pay gas.' : 'Free to play. Only the final counts.');
+  show('wFree', mint ? on : !on);
   var space = document.getElementById('wSpace');
   space.hidden = !(on && f.space && /^https:\/\/x\.com\/i\/spaces\/[A-Za-z0-9]+\/?$/.test(f.space));
   if (!space.hidden) space.href = f.space;
   return g.slug;
 }
 function drawLast(d) {
-  var f = d.final;
+  var f = d.final, mint = isMintWeek(d);
   show('last', true);
   ['lLabel', 'lGame', 'lBy', 'lTop', 'lPaid'].forEach(function (id) { show(id, Boolean(f)); });
   if (!f) return;
+  plainText('lLabel', mint ? 'Last week' : 'The last final');
   plainText('lGame', f.game.title);
+  if (mint) {                                                   // the mint week over: the avatars minted, no winners, nothing paid
+    plainText('lBy', 'a game by ' + f.game.artist);
+    show('lTop', typeof f.minted === 'number');
+    document.getElementById('lTop').innerHTML = typeof f.minted === 'number' ? '<p class="minted">' + esc(mintedText(f.minted)) + ' avatar' + (f.minted === 1 ? '' : 's') + ' minted</p>' : '';
+    show('lPaid', false);
+    return;
+  }
   plainText('lBy', 'a game by ' + f.game.artist + ' · WIN ' + ethText(f.winEth) + ' ETH');
   document.getElementById('lTop').innerHTML = f.top.length ? topRows(f.top, true) : '<p class="r">No score in the final.</p>';
   plainText('lPaid', f.paid ? 'Paid' : 'Paid Saturday');
@@ -284,7 +306,10 @@ function drawLive(d) {
   var on = d.stage === 'before' || d.stage === 'live', skip = null;
   if (on) skip = drawWeek(d); else { show('top', false); shownClip = null; }
   if (!on) drawLast(d); else show('last', false);
-  plainText('moreTitle', on ? 'More games' : 'Free games');
+  plainText('moreTitle', on || isMintWeek(d) ? 'More games' : 'Free games');
+  var mintHow = isMintWeek(d) && on;                           // the (i): the mint week's four lines while it is on
+  show('howFinal', !mintHow); show('howMint', mintHow);
+  if (mintHow) plainText('howGift', String(d.final.game.title).toUpperCase() + ' is a gift to NFC from ' + d.final.game.artist + '.');
   document.getElementById('gameList').innerHTML = gameList(GAMES, CLIPS, STILLS, skip);
   tick();
 }
@@ -299,6 +324,7 @@ function tick() {
   if (!live || !live.final || (live.stage !== 'before' && live.stage !== 'live')) return;
   var f = live.final, now = Date.now(), when = document.getElementById('wWhen');
   if (live.stage === 'live') when.innerHTML = 'Ends in <b>' + clock(Math.max(0, Date.parse(f.to) - now)) + '</b>';
+  else if (isMintWeek(live)) when.innerHTML = 'Starts in <b>' + clock(Math.max(0, Date.parse(f.from) - now)) + '</b><small>' + esc(localTime(f.from)) + '</small>';
   else when.innerHTML = 'The final starts in <b>' + clock(Math.max(0, Date.parse(f.from) - now)) + '</b><small>' + esc(localTime(f.from)) + '</small>';
   // a stage's end: the next reading says what comes next
   if ((live.stage === 'live' && now >= Date.parse(f.to)) || (live.stage === 'before' && now >= Date.parse(f.from))) { live = null; loadLive(); }

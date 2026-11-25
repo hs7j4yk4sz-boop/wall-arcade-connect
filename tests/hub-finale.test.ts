@@ -137,7 +137,7 @@ test('MORE GAMES: two columns on a phone, a frame of play and the name; the foot
 test('the (i): How it works in five lines (the four asked, and the carried plays), the free entries; people.html holds the people of the wall', { skip: !CHROME }, async () => {
   const page = await open(HUB, real, '/', () => doc('before'));
   await page.click('#infoBtn');
-  const lines = await page.locator('#how ol li').allInnerTexts();
+  const lines = await page.locator('#howFinal li').allInnerTexts();
   assert.equal(lines.length, 5);
   assert.match(lines[0] as string, /Every game is free\. Only the final counts/);
   assert.match(lines[1] as string, /0\.1 ETH from NFC plus half of every play of the final, to the top 5 \(40 \/ 25 \/ 15 \/ 12 \/ 8 %\)/);
@@ -186,4 +186,46 @@ test('the preview: ?demo= runs by itself, nothing reaches the service, nobody si
   await transition.locator('#last:not([hidden])').waitFor();
   assert.match(await text(transition, 'lPaid'), /^paid$/i);
   await transition.context().close();
+});
+
+const NFA = { slug: 'not-fungible-avatars', title: 'Not Fungible Avatars', artist: 'K4NCUN0', origin: 'https://9c9ew745.srstudio.dev' };
+const mint = (stage: string, minted: number | null, final: Record<string, unknown> = {}): unknown => doc(stage, { mode: 'mint', game: NFA, bonus: null, winEth: null, minted, ...final });
+const noEth = async (page: Page): Promise<void> => { assert.ok(!/ETH\b/.test(await page.locator('#top, #last').evaluateAll((els) => els.filter((e) => !(e as HTMLElement).hidden).map((e) => (e as HTMLElement).innerText).join(' '))), 'no ETH amount'); };
+
+test('MINT, before: THIS FRIDAY · LIVE ON X, the name, the artist, MINT YOUR AVATAR, when it starts in the visitor\'s time; no PLAY, no ETH', { skip: !CHROME }, async () => {
+  const page = await open(HUB, real, '/', () => mint('before', 0));
+  assert.match(await text(page, 'wLabel'), /· LIVE ON X$/i);
+  assert.deepEqual([await text(page, 'wGame'), await text(page, 'wBy'), await text(page, 'wWin')], ['NOT FUNGIBLE AVATARS', 'a game by K4NCUN0', 'MINT YOUR AVATAR']);
+  assert.match(await text(page, 'wWhen'), /^Starts in .+\n?.*(AM|PM) E[SD]T/);
+  assert.deepEqual([await page.locator('#wPlay').isVisible(), await page.locator('#wFree').isVisible(), await page.locator('#wTop').isVisible()], [false, false, false]);
+  await noEth(page);
+  await page.click('#infoBtn');
+  const lines = await page.locator('#howMint li').allInnerTexts();
+  assert.deepEqual([lines.length, await page.locator('#howFinal').isVisible()], [4, false]);
+  assert.match(lines[3] as string, /next final's prize\. NOT FUNGIBLE AVATARS is a gift to NFC from K4NCUN0\./);
+  await page.context().close();
+});
+
+test('MINT, live: ● LIVE, X / 10,000 minted, PLAY · 1 CREDIT to the game, 1 run = 1 avatar; the counter hidden while unknown', { skip: !CHROME }, async () => {
+  const live = { from: new Date(Date.now() - 36e5).toISOString(), to: new Date(Date.now() + 5e8).toISOString() };
+  const page = await open(HUB, real, '/', () => mint('live', 1284, live));
+  assert.deepEqual([await text(page, 'wLabel'), await text(page, 'wWin'), await text(page, 'wPlay'), await page.locator('#wPlay').getAttribute('href'), await text(page, 'wFree')],
+    ['LIVE', '1,284 / 10,000 MINTED', 'PLAY · 1 CREDIT', 'https://9c9ew745.srstudio.dev/', '1 run = 1 avatar. You only pay gas.']);
+  await noEth(page);
+  assert.ok(!(await listed(page)).includes('NOT FUNGIBLE AVATARS'), 'the week\'s game is not in MORE GAMES');
+  await page.context().close();
+  const blind = await open(HUB, real, '/', () => mint('live', null, live));
+  assert.equal(await text(blind, 'wWin'), 'MINT YOUR AVATAR', 'no contract yet: no counter');
+  await blind.context().close();
+});
+
+test('MINT, transition: LAST WEEK, X avatars minted in place of the winners, Next final: soon; no ETH, no Paid', { skip: !CHROME }, async () => {
+  const page = await open(HUB, real, '/', () => mint('after', 1284, { from: new Date(Date.now() - 9e8).toISOString(), to: new Date(Date.now() - 36e5).toISOString() }));
+  assert.deepEqual([await text(page, 'lLabel'), await text(page, 'lGame'), await text(page, 'lBy'), await text(page, 'lTop'), await page.locator('#lPaid').isVisible()],
+    ['LAST WEEK', 'NOT FUNGIBLE AVATARS', 'a game by K4NCUN0', '1,284 avatars minted', false]);
+  assert.match(await page.locator('#last').innerText(), /Next final: soon/i);
+  await noEth(page);
+  await page.click('#infoBtn');
+  assert.equal(await page.locator('#howFinal').isVisible(), true, 'the (i) is the usual one again');
+  await page.context().close();
 });

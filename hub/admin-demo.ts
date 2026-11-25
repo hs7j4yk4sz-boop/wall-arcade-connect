@@ -10,7 +10,7 @@ const TREASURY = '0xb6ede0158e1792ed25e1367edeec05a824d7c9ad', DISPERSE = '0xd15
 const fake = (n: number): string => `0x${String(n).repeat(40).slice(0, 40)}`;
 const uuid = (n: number): string => `00000000-0000-4000-8000-00000000000${n}`;
 const game = (n: number, title: string, artist: string, wallet: string | null): Game => ({ appId: uuid(n), origin: `https://demo${n}.srstudio.dev`, slug: `demo-${n}`, title, line: 'A made-up game of the preview.', artist: { name: artist, panel: null }, payoutWallet: wallet, submittedAt: null, attachedAt: null, status: 'live', publishedAt: null, shot: null, order: n });
-const GAMES = [game(1, 'UNBREAKABLE', 'ON THE WALL', null), game(2, 'GATE RUSH', 'Demo Artist', fake(9)), game(3, 'ROLL CALL RUN', 'Other Artist', fake(8))];
+const GAMES = [game(1, 'UNBREAKABLE', 'ON THE WALL', null), game(2, 'GATE RUSH', 'Demo Artist', fake(9)), game(3, 'ROLL CALL RUN', 'Other Artist', fake(8)), game(4, 'NOT FUNGIBLE AVATARS', 'K4NCUN0', fake(7))];
 const WEEK = { n: 2, from: '2026-10-30T15:00:00.000Z', to: '2026-11-06T23:00:00.000Z' };
 const PICK = { n: 2, appId: uuid(2), slug: 'demo-2', title: 'GATE RUSH', origin: 'https://demo2.srstudio.dev', artist: 'Demo Artist', artistWallet: fake(9), by: 'demo', at: WEEK.from };
 const entry = (n: number, name: string, score: number): { player: { kind: string; id: string; ensName: string }; score: string } => ({ player: { kind: 'wallet', id: fake(n), ensName: name }, score: String(score) });
@@ -43,7 +43,7 @@ export const demo = {
     if (body.action === 'launch') return { code: 200, data: launched() };
     if (body.action === 'finale-top10') { const rows = topTen(BOARD, fake(9)); return { code: 200, data: { ok: true, n: body.week, title: 'GATE RUSH', rows, csv: csvOf(rows) } }; }
     if (body.action === 'launch-new') {
-      const made = launchOf(body, GAMES, 3, Date.now(), 'demo');
+      const made = launchOf(body, GAMES, 5, Date.now(), 'demo');   // as in production: weeks 3 and 4 were kept by the old service
       if ('error' in made) return { code: 400, data: made };
       launch = made;
       return { code: 200, data: launched() };
